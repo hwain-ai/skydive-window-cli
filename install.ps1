@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$VmOnly)
 $ErrorActionPreference='Stop'
 $uiLanguage=if ($env:SKYDIVE_LANG) { $env:SKYDIVE_LANG } else { [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName }
 function Get-SetupMessage([string]$Ko,[string]$En) {
@@ -8,16 +8,25 @@ function Get-SetupMessage([string]$Ko,[string]$En) {
 }
 $bin=Join-Path $HOME '.local\bin'
 $skill=Join-Path $HOME '.agents\skills\skydive'
+$vmSkill=Join-Path $HOME '.agents\skills\skyvm'
 $files=@(
     @{Source='build\skydive.exe'; Destination=(Join-Path $bin 'skydive.exe')},
+    @{Source='build\skyvm.exe'; Destination=(Join-Path $bin 'skyvm.exe')},
+    @{Source='.agents\skills\skyvm\SKILL.md'; Destination=(Join-Path $vmSkill 'SKILL.md')},
     @{Source='LICENSE'; Destination=(Join-Path $bin 'skydive.LICENSE')},
     @{Source='.agents\skills\skydive\SKILL.md'; Destination=(Join-Path $skill 'SKILL.md')}
 )
-foreach($dir in @((Join-Path $HOME '.local'),$bin,(Join-Path $HOME '.agents'),(Join-Path $HOME '.agents\skills'),$skill)) {
+if($VmOnly){$files=@($files | Where-Object Source -in 'build\skyvm.exe','.agents\skills\skyvm\SKILL.md','LICENSE')}
+$dirs=@((Join-Path $HOME '.local'),$bin,(Join-Path $HOME '.agents'),(Join-Path $HOME '.agents\skills'),$vmSkill)
+if(!$VmOnly){$dirs+=$skill}
+foreach($dir in $dirs) {
     if ((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw (Get-SetupMessage "연결 폴더를 변경하지 않습니다. $dir" "Cannot install through a linked directory. $dir")}
 }
-$old=Get-Command skydive -All -ErrorAction SilentlyContinue
-if ($old | Where-Object Source -ne $files[0].Destination) {throw (Get-SetupMessage '기존 skydive 명령을 확인하세요. 다른 설치본을 보존합니다.' 'Another skydive command already exists. Its files have been preserved.')}
+foreach($exe in $files | Where-Object Source -like '*.exe') {
+    $command=[IO.Path]::GetFileNameWithoutExtension($exe.Source)
+    $old=Get-Command $command -All -ErrorAction SilentlyContinue
+    if ($old | Where-Object Source -ne $exe.Destination) {throw (Get-SetupMessage "다른 $command 명령을 보존합니다." "Another $command command already exists. Its files have been preserved.")}
+}
 foreach($item in $files) {
     $item.Source=Join-Path $PSScriptRoot $item.Source
     $item.Hash=(Get-FileHash -LiteralPath $item.Source).Hash
@@ -37,5 +46,7 @@ foreach ($item in $files) {
     if ((Get-FileHash -LiteralPath $path).Hash -ne $item.Hash) {throw (Get-SetupMessage "복사 확인 실패 $path" "File verification failed for $path")}
     Write-Output $path
 }
-& $files[0].Destination --version
-if ($LASTEXITCODE) {throw (Get-SetupMessage '버전 확인 실패' 'Version check failed.')}
+foreach($exe in $files | Where-Object Destination -like '*.exe'){
+    & $exe.Destination --version
+    if ($LASTEXITCODE) {throw (Get-SetupMessage '버전 확인 실패' 'Version check failed.')}
+}

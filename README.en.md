@@ -122,7 +122,15 @@ To check progress, `skydive frame vmconnect --capture-only` saves just the VMCon
 
 ### Keep working on your own desktop
 
-For longer jobs or overlapping input, see [using a Hyper-V virtual machine](docs/vm.en.md). Run Skydive, the agent and the target apps **inside the guest** to separate inputs. Use physical hardware when testing real GPU performance, USB devices or a session available only on the host.
+To let your agent operate a [Hyper-V guest](docs/vm.en.md) while you work on the host, power on the VM and ask your agent to use `skyvm`. It uses the guest's virtual display, keyboard and pointer directly. It consumes no Skydive allowance. Your agent's own usage still applies.
+
+> Start a skyvm approval session for Skydive-QA. Run QA inside that VM only while I use the host. Keep the session open.
+
+Approve Windows once per session. Other programs under the same Windows login can use the session. Keep the approval window open and leave input focus outside the VM viewer. When finished, run `skyvm Skydive-QA stop`. This leaves the VM running.
+
+In a live Windows 11 Pro guest, one approval covered opening Run, typing digits and clicking Cancel with the guest pointer. The host also registered input. [Commands and precautions](docs/vm.en.md) · [Agent skill](.agents/skills/skyvm/SKILL.md)
+
+For natural-language commands executed by Skydive itself, run the agent and Skydive **inside the guest**. Use physical hardware when testing real GPU performance, USB devices or a session available only on the host.
 
 The viewer opens on the right in a smaller window with one display, uses the secondary screen with two, and shows a display picker with three or more. Substitute the name of your existing VM.
 

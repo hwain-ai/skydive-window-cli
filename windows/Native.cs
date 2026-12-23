@@ -88,9 +88,6 @@ internal static class Native {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder text,int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-    [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(uint flags,bool inherit,uint access);
-    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool GetUserObjectInformation(IntPtr obj,int info,StringBuilder name,int size,out int needed);
     [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr h,out Rect bounds);
 
     [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr context);
@@ -103,16 +100,7 @@ internal static class Native {
     internal static int Pid(IntPtr h) { int id; GetWindowThreadProcessId(h,out id); return id; }
     internal static string Title(IntPtr h) { var s=new StringBuilder(512); GetWindowText(h,s,512); return s.ToString(); }
     internal static string Class(IntPtr h) { var s=new StringBuilder(256); GetClassName(h,s,256); return s.ToString(); }
-    internal static bool HasDesktop() {
-        if (!Environment.UserInteractive) return false;
-        var h=OpenInputDesktop(0,false,1);
-        if(h==IntPtr.Zero) return false;
-        try {
-            int n;
-            var s=new StringBuilder(256);
-            return GetUserObjectInformation(h,2,s,512,out n) && String.Equals(s.ToString(),"Default",StringComparison.OrdinalIgnoreCase);
-        } finally { CloseDesktop(h); }
-    }
+    internal static bool HasDesktop() { return WindowsDesktop.Available(); }
     internal static bool IsOfficial(int pid) {
         IntPtr p=OpenProcess(0x1000,false,pid);
         if(p==IntPtr.Zero) return false;

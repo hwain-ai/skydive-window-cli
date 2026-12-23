@@ -15,7 +15,12 @@ try {
     if ($LASTEXITCODE) { throw 'ImportUI build failed' }
     & .\ImportUI.exe
     if ($LASTEXITCODE) { throw 'UI Automation import failed' }
-    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','PayloadFile','ReplyFormat','WindowFrame','GraphicsFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $base=@('Messages','WindowsDesktop','LocalChannel') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $sources=$base+@(@('Native','Client','TaskStore','Ticket','Options','PayloadFile','ReplyFormat','WindowFrame','GraphicsFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" })
+    $vmSources=$base+@(@('VmConsole','VmCommand','VmImage','SkyVm') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" })
+    $vmFlags=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/r:System.Management.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll')
+    & $csc /out:skyvm.exe @vmFlags @vmSources
+    if ($LASTEXITCODE) { throw 'VM client build failed' }
     $common=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/link:UIANative.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
     $common+=@(& "$PSScriptRoot\tools\frame-refs.ps1")
     & $csc /out:skydive.exe @common @sources
@@ -33,14 +38,20 @@ try {
         & "$PSScriptRoot\tests\LanguageTests.ps1" -Executable "$stage\skydive.exe"
         & "$PSScriptRoot\tests\VmViewerTests.ps1"
         & "$PSScriptRoot\tests\VmProvisionTests.ps1"
+        & $csc /out:vmtests.exe /main:VmTests @vmFlags @vmSources "$PSScriptRoot\tests\VmImageTests.cs" "$PSScriptRoot\tests\VmTests.cs"
+        if ($LASTEXITCODE) { throw 'VM tests build failed' }
+        & .\vmtests.exe
+        if ($LASTEXITCODE) { throw 'VM tests failed' }
     }
-    $target=Join-Path $out 'skydive.exe'
-    if ([IO.File]::Exists($target)) { [IO.File]::Replace("$stage\skydive.exe",$target,[System.Management.Automation.Language.NullString]::Value) }
-    else { [IO.File]::Move("$stage\skydive.exe",$target) }
-    Write-Output $target
+    foreach($name in 'skydive.exe','skyvm.exe'){
+        $target=Join-Path $out $name
+        if ([IO.File]::Exists($target)) { [IO.File]::Replace("$stage\$name",$target,[System.Management.Automation.Language.NullString]::Value) }
+        else { [IO.File]::Move("$stage\$name",$target) }
+        Write-Output $target
+    }
 } finally {
     Pop-Location
-    foreach ($name in 'ImportUI.exe','UIANative.dll','upstream.exe','agent.exe','skydive.exe') {
+    foreach ($name in 'ImportUI.exe','UIANative.dll','upstream.exe','agent.exe','skydive.exe','skyvm.exe','vmtests.exe') {
         $file=Join-Path $stage $name
         if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
     }
