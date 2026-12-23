@@ -15,7 +15,7 @@ try {
     if ($LASTEXITCODE) { throw 'ImportUI build failed' }
     & .\ImportUI.exe
     if ($LASTEXITCODE) { throw 'UI Automation import failed' }
-    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','PayloadFile','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
     $common=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/link:UIANative.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
     & $csc /out:skydive.exe @common @sources
     if ($LASTEXITCODE) { throw 'CLI build failed' }
@@ -24,12 +24,14 @@ try {
         if ($LASTEXITCODE) { throw 'Original tests build failed' }
         & .\upstream.exe
         if ($LASTEXITCODE) { throw 'Original tests failed' }
-        $extra=@('AgentTests','WindowFrameTests','ReplyFormatTests') | ForEach-Object { "$PSScriptRoot\tests\$_.cs" }
+        $extra=@('AgentTests','WindowFrameTests','ReplyFormatTests','PayloadFileTests') | ForEach-Object { "$PSScriptRoot\tests\$_.cs" }
         & $csc /out:agent.exe /main:AgentTests /define:LOCAL_TESTS @common @sources @extra
         if ($LASTEXITCODE) { throw 'Agent tests build failed' }
         & .\agent.exe
         if ($LASTEXITCODE) { throw 'Agent tests failed' }
         & "$PSScriptRoot\tests\LanguageTests.ps1" -Executable "$stage\skydive.exe"
+        & "$PSScriptRoot\tests\VmViewerTests.ps1"
+        & "$PSScriptRoot\tests\VmProvisionTests.ps1"
     }
     $target=Join-Path $out 'skydive.exe'
     if ([IO.File]::Exists($target)) { [IO.File]::Replace("$stage\skydive.exe",$target,[System.Management.Automation.Language.NullString]::Value) }

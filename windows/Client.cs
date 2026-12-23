@@ -107,6 +107,20 @@ internal sealed class Client {
         return focus!=null && focus.CurrentProcessId==pid && s.Field!=null &&
             s.Field.CurrentHasKeyboardFocus!=0 && api.CompareElements(s.Field,focus)!=0;
     }
+    // UI Automation can expose the edit control before it is ready. Only observe while waiting.
+    Snapshot WaitForEditor(bool requireFocus) {
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        Snapshot current;
+        do {
+            Thread.Sleep(90);
+            current=Read();
+            if(current.HasDraft || current.Blocked || current.Setup || current.Stopped || current.Working ||
+               current.Ambiguous || current.State=="closed")break;
+            if(current.Ready && current.Field!=null && current.Value!=null &&
+               current.Value.CurrentValue=="" && (!requireFocus || Focused(current))) break;
+        } while(timer.ElapsedMilliseconds<(requireFocus?1000:3000));
+        return current;
+    }
     internal void Enter(string text) {
         var s=Read();
         if(s.Blocked) throw new InvalidOperationException(Messages.Pick("Windows가 입력창 접근을 거부해 전송하지 않았습니다.","Windows denied access to the input field. Nothing was sent."));
@@ -118,13 +132,12 @@ internal sealed class Client {
             var open=s.OpenButton.GetCurrentPattern(10000) as IUIAutomationInvokePattern;
             if(open==null) throw new InvalidOperationException(Messages.Pick("컴퓨터 제어 입력창을 열어야 합니다. 전송하지 않았습니다.","Open the Control computer field. Nothing was sent."));
             open.Invoke();
-            for(int i=0;i<25 && s.Field==null;++i) { Thread.Sleep(120); s=Read(); if(s.Stopped || s.Working) break; }
+            s=WaitForEditor(false);
         }
         if(!s.Ready || s.Field==null || s.Value==null || s.Value.CurrentValue!="")
             throw new InvalidOperationException(Messages.Pick("빈 입력창이 없어 전송하지 않았습니다.","No empty input field was found. Nothing was sent."));
         s.Field.SetFocus();
-        Thread.Sleep(180);
-        s=Read();
+        s=WaitForEditor(true);
         if(!s.Ready || !Focused(s) || s.Value==null || s.Value.CurrentValue!="")
             throw new InvalidOperationException(Messages.Pick("입력 위치를 확인할 수 없어 전송하지 않았습니다.","Could not verify input focus. Nothing was sent."));
         s.Value.SetValue(text);

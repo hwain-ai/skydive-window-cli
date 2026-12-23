@@ -1,0 +1,10 @@
+driver,case,target,passed,elapsed_ms,prompt_tokens,observation_tokens,total_text_tokens,chrome,in_task_interventions
+playwright,1,Maple,1,518.2,28,2,30,159.0.8154.113,0
+playwright,2,Cedar,1,97.9,28,2,30,159.0.8154.113,0
+playwright,3,Birch,1,102.3,28,2,30,159.0.8154.113,0
+computer-use,1,Maple,1,12177,28,111+85+127,351,159.0.8154.113,0
+computer-use,2,Cedar,1,10595,28,111+85+127,351,159.0.8154.113,0
+computer-use,3,Birch,1,10243,28,111+85+127,351,159.0.8154.113,0
+skydive,1,Maple,1,6780.6,28,17,45,159.0.8154.113,0
+skydive,2,Cedar,1,6189.8,28,17,45,159.0.8154.113,0
+skydive,3,Birch,1,6858.2,28,17,45,159.0.8154.113,0

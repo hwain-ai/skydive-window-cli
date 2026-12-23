@@ -7,16 +7,19 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 internal static class Program {
-    const string Version="0.4.2";
+    const string Version="0.5.1";
     const string Source="skydive_task_title";
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static Options options;
     static string currentId;
     // null means a submission is possible but no matching record has been seen.
     static bool? submitted=false;
+    static void Mark(string stage) {
+        if(options!=null && options.Timing)Console.Error.WriteLine(stage+"_ms="+clock.ElapsedMilliseconds);
+    }
 
     static int Print(object payload,int code=0) {
-        if(options!=null && options.Timing) Console.Error.WriteLine("elapsed_ms="+clock.ElapsedMilliseconds);
+        Mark("elapsed");
         Console.WriteLine(new JavaScriptSerializer().Serialize(payload));
         return code;
     }
@@ -143,6 +146,16 @@ internal static class Program {
         }
         return Print(reply,success?0:2);
     }
+    // The desktop client can accept a task even if focus disappears before Enter returns.
+    // Reconcile a missing acknowledgement by reading the same ticket, never by retyping.
+    internal static bool ConfirmReceipt(Ticket ticket,Func<List<TaskRow>> read,int limitMs) {
+        var timer=Stopwatch.StartNew();
+        do {
+            if(ticket.Match(read())!=null)return true;
+            if(timer.ElapsedMilliseconds>=limitMs)return false;
+            Thread.Sleep(150);
+        } while(true);
+    }
     internal static int Poll(Options opt,Ticket ticket,Func<List<TaskRow>> read,Client client) {
         var timer=Stopwatch.StartNew();
         var grace=new Stopwatch();
@@ -151,6 +164,7 @@ internal static class Program {
             if(row!=null) {
                 submitted=true;
                 if(ticket.Row==0) {
+                    Mark("matched");
                     ticket.Row=row.id; ticket.Submission=row.submission_id; ticket.Save(false);
                 }
             }
@@ -177,11 +191,14 @@ internal static class Program {
         if(o.Command=="help")return Print(new {
             usage="skydive status | --check | open | run TASK | send TASK | prepare TASK | wait ID | result ID | frame TARGET TASK",
             session="skydive session start | status | stop",
-            options="--format text|json|lines | --url | --stdin | --timeout 1..3600 | --compact | --timing | --launch | --dry-run",
+            options="--format text|json|lines | --url | --stdin | --file PATH | --plan PATH | --timeout 1..3600 | --compact | --timing | --launch | --dry-run",
+            file=Messages.Pick("로컬 .txt/.md 원문은 경로만 전달합니다. 같은 PC의 메모장에서 열어 복사합니다.","Pass only a local .txt/.md path. Skydive opens the original in Notepad on the same PC."),
+            plan=Messages.Pick("검토한 UTF-8 .md/.txt 절차와 작업 범위를 지정하세요. 짧으면 직접 전송하고 길면 메모장으로 읽도록 요청합니다.","Provide a reviewed UTF-8 .md/.txt procedure and a task scope. Short plans go inline. Skydive reads longer plans in Notepad."),
             frame=Messages.Pick("프로세스명, hwnd:12345 또는 screen(기본 모니터)을 지정하세요.","Use an explicit process name, hwnd:12345, or screen (primary display)."),
             note=Messages.Pick("한 번에 한 작업만 보냅니다. --dry-run은 요청 미리보기입니다. Skydive는 실제 화면을 조작하며 요청과 답변이 앱에 남을 수 있습니다.","Send one task at a time. Use --dry-run to preview it. Skydive controls your desktop and may retain requests and replies.")
         });
-        if(o.DryRun) return Print(new {state="preview",submitted=false,command=o.Command,format=o.Format,
+        if(o.PlanMode!=null && !o.DryRun) Console.Error.WriteLine("plan_mode="+o.PlanMode);
+        if(o.DryRun) return Print(new {state="preview",submitted=false,command=o.Command,format=o.Format,plan_mode=o.PlanMode,
             target=o.Target,timeout=o.Timeout,request=Ticket.Request(o.Value,o.Url,o.Format,"PREVIEW_ONLY")});
         if(o.Command=="status" || o.Command=="open" || o.Dispatch) Native.SetProcessDpiAwarenessContext((IntPtr)(-4));
         if(o.Command=="result" || o.Command=="wait") {
@@ -213,14 +230,22 @@ internal static class Program {
                 var client=ready.UI.ViaSession?null:new Client(ready.Pid);
                 currentId=t.Id;
                 submitted=null;
-                if(client==null)Session.Enter(request);
-                else client.Enter(request);
+                Mark("prepared");
+                try {
+                    if(client==null)Session.Enter(request);
+                    else client.Enter(request);
+                    Mark("entered");
+                } catch(Exception) {
+                    if(!ConfirmReceipt(t,()=>db.Read(t),Math.Min(3000,o.Timeout*1000)))throw;
+                    Mark("reconciled");
+                }
                 return Poll(o,t,()=>db.Read(t),client);
             }
         }
     }
     [MTAThread]
     public static int Main(string[] args) {
+        clock.Restart();
         Console.OutputEncoding=new UTF8Encoding(false);
         try {
             TextReader input=Console.IsInputRedirected ? new StreamReader(Console.OpenStandardInput(),new UTF8Encoding(false,true),false) : null;

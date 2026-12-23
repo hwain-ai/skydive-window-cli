@@ -6,7 +6,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 internal sealed class Options {
-    internal string Command, Value, Target, Format="text";
+    internal const int TaskLimit=800;
+    internal string Command, Value, Target, PlanMode, Format="text";
     internal bool Url, Compact, Timing, DryRun, Launch, Check;
     internal int Timeout;
     internal bool Dispatch { get {return Command=="run" || Command=="send" || Command=="frame";} }
@@ -36,6 +37,7 @@ internal sealed class Options {
         var seen=new HashSet<string>();
         var words=new List<string>();
         bool literal=false,stdin=false;
+        string payload=null,plan=null;
         for(int i=1;i<args.Length;i++) {
             string a=args[i];
             if(!literal && a=="--"){literal=true;continue;}
@@ -48,6 +50,11 @@ internal sealed class Options {
                 case "--dry-run":o.DryRun=true;break;
                 case "--launch":o.Launch=true;break;
                 case "--stdin":stdin=true;break;
+                case "--file":case "--plan":
+                    Require(++i<args.Length && !String.IsNullOrWhiteSpace(args[i]) && !args[i].StartsWith("--",StringComparison.Ordinal),
+                        Messages.Pick("옵션 뒤에 로컬 파일 경로를 지정하세요.","Provide a local file path after the option."));
+                    if(a=="--plan")plan=args[i];else payload=args[i];
+                    break;
                 case "--url":o.Url=true;break;
                 case "--format":
                     Require(++i<args.Length && new[]{"text","lines","json"}.Contains(args[i]),Messages.Pick("--format text, lines, json 중 하나를 선택하세요.","Choose --format text, lines, or json."));
@@ -58,7 +65,8 @@ internal sealed class Options {
                 default: throw new ArgumentException(Messages.Pick("알 수 없는 옵션입니다. skydive --help를 확인하세요.","Unknown option. See skydive --help."));
             }
         }
-        Require(o.Task || !(o.Url || seen.Contains("--format") || stdin || o.DryRun),Messages.Pick("작업 명령에만 사용할 수 있는 옵션입니다.","This option requires a task command."));
+        Require(o.Task || !(o.Url || seen.Contains("--format") || stdin || o.DryRun || payload!=null || plan!=null),Messages.Pick("작업 명령에만 사용할 수 있는 옵션입니다.","This option requires a task command."));
+        Require(plan==null || payload==null,Messages.Pick("복사할 원문은 --file, 실행할 절차는 --plan 중 하나만 지정하세요.","Choose either --file for copied text or --plan for a procedure."));
         Require(!o.Launch || o.Dispatch && !o.DryRun,Messages.Pick("--launch는 실제 run, send, frame에만 사용합니다.","--launch requires a live run, send, or frame command."));
         Require(o.Timeout==0 || (o.Dispatch || o.Command=="wait") && !o.DryRun,Messages.Pick("--timeout은 run, send, wait, frame에만 사용합니다.","Use --timeout only with run, send, wait, or frame."));
         if(o.Timeout==0)o.Timeout=o.Command=="send"?8:90;
@@ -78,9 +86,13 @@ internal sealed class Options {
         Require(words.Count==(stdin?0:1),Messages.Pick("따옴표로 묶은 작업 한 개나 --stdin을 사용하세요.","Pass one quoted task or use --stdin."));
         Require(!stdin || input!=null,Messages.Pick("--stdin에는 UTF-8 파이프 입력이 필요합니다.","Pipe UTF-8 input to --stdin."));
         o.Value=stdin?ReadInput(input):words[0];
-        Require(!String.IsNullOrWhiteSpace(o.Value) && o.Value.Length<=800 && o.Value.Trim()==o.Value &&
+        Require(!String.IsNullOrWhiteSpace(o.Value) && o.Value.Length<=TaskLimit && o.Value.Trim()==o.Value &&
             !o.Value.Any(Char.IsControl) && !o.Value.Contains('\u2028') && !o.Value.Contains('\u2029'),
             Messages.Pick("작업은 앞뒤 공백 없이 한 줄, 최대 UTF-16 800단위입니다. 여러 줄은 --stdin을 사용하세요.","Use one line of up to 800 UTF-16 units with no leading or trailing whitespace. For multiple lines, use --stdin."));
+        if(payload!=null)o.Value=PayloadFile.Bind(payload,o.Value);
+        if(plan!=null)o.Value=PayloadFile.Plan(plan,o.Value,out o.PlanMode);
+        Require(o.Value.Length<=TaskLimit,Messages.Pick("파일 경로와 안내를 포함해 800단위를 넘었습니다. 경로나 작업 지시를 줄이세요.",
+            "The path, guidance and task exceed 800 UTF-16 units. Shorten the path or task."));
         new UTF8Encoding(false,true).GetByteCount(o.Value);
         return o;
     }

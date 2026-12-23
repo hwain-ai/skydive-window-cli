@@ -14,7 +14,7 @@ try {
         if ($LASTEXITCODE -ne 1 -or $err.kind -ne 'usage' -or !$err.error -or $err.submitted -ne $false) {
             throw "Unexpected invalid argument result for $lang"
         }
-        foreach($text in $help.note,$help.frame,$err.error){
+        foreach($text in $help.note,$help.frame,$help.plan,$help.file,$err.error){
             if (($text -match '[가-힣]') -ne ($lang -eq 'ko')) {throw "Language mismatch for $lang"}
         }
         $reply=& $Executable run --format json --dry-run $inputText | ConvertFrom-Json

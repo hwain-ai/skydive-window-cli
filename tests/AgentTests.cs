@@ -62,6 +62,9 @@ internal static class AgentTests {
         var t=new Ticket { Id="ZK123456", Before=1, Profile="mock", Tag=tag, Format="json", RequestHash=Ticket.Hash(request) };
         var row=new TaskRow {id=2,source="typed",request=request,submission_id=Guid.NewGuid().ToString(),state="working"};
         Func<List<TaskRow>> read=()=>new List<TaskRow>{row};
+        int reads=0;
+        Check(Program.ConfirmReceipt(t,()=>++reads==1?new List<TaskRow>():read(),1000) && reads==2,"delayed receipt, read only");
+        Check(!Program.ConfirmReceipt(t,()=>new List<TaskRow>(),0),"unconfirmed receipt");
         var send=Args("send","--format","json","테이블 1행");
         var result=Args("result","ZK123456");
         var wait=Args("wait","--compact","ZK123456");
@@ -134,12 +137,13 @@ internal static class AgentTests {
     }
     public static int Main() {
         TestArgs();
+        PayloadFileTests.Run();
         ReplyFormatTests.Run();
         WindowFrameTests.Run();
         TestReplies();
         try {TestSession();}
         catch(Exception ex) { Console.Error.WriteLine("Session test: "+ex.GetType().Name+" "+ex.Message); return 1; }
-        Console.WriteLine(count+" agent checks plus JSON and window suites passed. No live request or capture.");
+        Console.WriteLine(count+" agent checks plus file, plan, JSON and window suites passed. No live request or capture.");
         return 0;
     }
 }

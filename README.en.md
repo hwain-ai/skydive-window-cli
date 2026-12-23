@@ -28,6 +28,45 @@ I wanted to bring Skydive’s fast desktop interactions into my development and 
 
 For one live calculation, the same answer took 274 bytes in the default response and 53 bytes with `--compact`. This measures output size. Actual time and cost vary by task. Skydive and Codex may share your plan’s usage allowance.
 
+## Three tools on the same task
+
+On the same local Chrome test page, each driver selected a requested product, clicked Confirm, and read a fresh six-digit receipt. Both the click sequence and the returned number had to match. Each driver performed three trials with different targets.
+
+| Tool | Passed | Median duration | Observed text tokens per task | Human interventions during tasks |
+|---|---:|---:|---:|---:|
+| Playwright, prewritten script | 3/3 | 0.102 s | 30 | 0 |
+| Skydive CLI | 3/3 | 6.781 s | 45 | 0 |
+| Windows Computer Use | 3/3 | 10.595 s | 351 | 0 |
+
+**Playwright was fastest on this fixed web test.** The script was ready before timing began. Skydive received a single instruction. The Computer Use measurement included an agent interpreting three accessibility observations and deciding what to click. Browser setup and one initial Windows approval for Skydive were excluded. This small pilot does not establish a general ranking.
+
+Token counts cover the common instruction and the text each tool returned to the agent, using the same tokenizer. **Total model tokens, including internal processing and visual inputs, and actual charges were not available.** [Methods and reproduction](benchmarks/README.md) · [Individual trials](benchmarks/results.csv)
+
+### Which tool fits?
+
+- **Playwright** works well for repeated browser checks with different inputs, precise element assertions and network inspection.
+- **Skydive** can exercise an actual Windows application alongside the browser. Playwright can fill an editor from a file directly. Testing the Open dialog and copy operation in Windows Notepad as part of the same workflow would require additional desktop automation.
+
+## Long documents and instructions
+
+**Use `--plan` for a procedure with branches.** The [cart example](examples/cart.en.md) adds a product only if the cart is empty, adjusts the quantity if necessary and checks the subtotal in one request.
+
+```powershell
+skydive run --plan ".\examples\cart.en.md" --timeout 300 "Use only the local test shop. Never order or pay."
+```
+
+Short plans go directly into the request. If the plan, scope and guidance exceed 800 UTF-16 units, the request asks Skydive to read the plan in Notepad on the same PC. Add `--dry-run` to check the mode without submitting. Use only procedures you reviewed.
+
+**Use `--file` for text to copy unchanged.** Supply a file path and a destination. Here is a draft-only example.
+
+```powershell
+skydive run --file "C:\QA\post.txt" "Paste once into the empty draft in Chrome. Do not publish."
+```
+
+The CLI passes the path. Skydive opens the source in Notepad on the same PC and copies the text. In a separate trial, all 2,974 characters including line breaks matched in 29.185 seconds. The path can remain in task history and the operation can replace your clipboard. Review the result before publishing.
+
+We also tested long instructions displayed on the task page. A fixed 835-character card took 6.967 seconds. A card that initially contained 865 characters and changed after the first selection took 24.365 seconds. Both worked once. This does not establish that an agent will notice arbitrary live edits. Advance each card only after the current step finishes and recheck consequential actions.
+
 ## Getting started
 
 ### 1. Set up once
@@ -78,6 +117,17 @@ You can also run `skydive session stop`. Stop ongoing tasks and voice listening 
 ## Can I keep using my computer?
 
 You can take over with the mouse and keyboard. You share the desktop with Skydive, so your input can pause or interfere with its work. The `frame` command saves an image of the requested window after a task. It does not create a separate desktop.
+
+### Keep working on your own desktop
+
+For longer jobs or overlapping input, see [using a Hyper-V virtual machine](docs/vm.en.md). Run Skydive, the agent and the target apps **inside the guest** to separate inputs. Use physical hardware when testing real GPU performance, USB devices or a session available only on the host.
+
+The viewer opens on the right in a smaller window with one display, uses the secondary screen with two, and shows a display picker with three or more. Substitute the name of your existing VM.
+
+```powershell
+.\tools\Watch-SkydiveVM.ps1 -Preview
+.\tools\Watch-SkydiveVM.ps1 -VMName "Skydive-QA" -Start
+```
 
 ## Before you use it
 

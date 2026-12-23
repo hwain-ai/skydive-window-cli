@@ -8,3 +8,8 @@ build/
 .env
 .env.*
 .claude/settings.local.json
+__pycache__/
+*.iso
+*.vhd
+*.vhdx
+*.avhdx

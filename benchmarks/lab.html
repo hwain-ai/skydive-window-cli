@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Skydive QA Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eaf0f4;color:#182838;font:19px 'Segoe UI',sans-serif}
+main{margin:8vh auto;padding:36px 48px;background:white;border-radius:20px;width:min(88%,900px)}
+h1{font-size:40px;letter-spacing:-1.5px;margin:18px 0 8px} small{color:#166557;font-weight:700;letter-spacing:.1em}
+nav{display:flex;gap:16px;margin:28px 0}button{cursor:pointer;font:inherit;font-weight:600;border:2px solid #436575;background:#f7fafb;color:#1a4351;padding:16px 22px;border-radius:10px}
+button[aria-pressed=true],#confirm{background:#125749;color:white;border-color:#125749}
+button:disabled{opacity:.55;cursor:default}#receipt{display:block;font-size:28px;margin-top:24px;color:#15504a;font-weight:600}
+textarea{width:100%;height:320px;font-size:16px}
+</style>
+<main><small>SKYDIVE QA LAB · LOCAL ONLY</small>
+<h1>Sample order</h1><div id="summary">Choose one item and confirm.</div>
+<nav><button>Select Cedar</button><button>Select Maple</button><button>Select Birch</button></nav>
+<button id="confirm" disabled>Confirm</button><output id="receipt" aria-live="polite">Not confirmed</output>
+</main>
+<script>
+const nav=document.querySelector("nav"),confirmButton=document.querySelector("#confirm");
+window.events=[];
+for(const btn of nav.children)btn.onclick=()=>{
+ if(!events.includes("confirm")){
+   events.push(btn.textContent);
+   for (const b of nav.children)b.setAttribute("aria-pressed",String(b===btn));
+   confirmButton.disabled=false;
+ }
+}
+confirmButton.onclick=()=>{
+ events.push("confirm");
+ document.getElementById("receipt").textContent="Receipt " + window.serial;
+ confirmButton.disabled=true;
+ for (const b of nav.children)b.disabled=true;
+}
+</script></html>
