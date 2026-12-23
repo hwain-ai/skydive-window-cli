@@ -1,0 +1,44 @@
+[CmdletBinding()]
+param([switch]$Tests)
+$ErrorActionPreference='Stop'
+$fw=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+$csc=Join-Path $fw 'csc.exe'
+if (!(Test-Path -LiteralPath $csc)) { throw '.NET Framework x64가 필요합니다.' }
+$out=Join-Path $PSScriptRoot 'build'
+[IO.Directory]::CreateDirectory($out) | Out-Null
+$stage=Join-Path $out ([guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($stage) | Out-Null
+Push-Location -LiteralPath $stage
+try {
+    # Read the OS type library without registering COM components or installing an SDK.
+    & $csc /nologo /platform:x64 /out:ImportUI.exe "$PSScriptRoot\tools\ImportUI.cs"
+    if ($LASTEXITCODE) { throw 'ImportUI build failed' }
+    & .\ImportUI.exe
+    if ($LASTEXITCODE) { throw 'UI Automation import failed' }
+    $sources=@('Native','Client','TaskStore','Ticket','Options','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $common=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/link:UIANative.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
+    & $csc /out:skydive.exe @common @sources
+    if ($LASTEXITCODE) { throw 'CLI build failed' }
+    if ($Tests) {
+        & $csc /out:upstream.exe /main:Tests @common @sources "$PSScriptRoot\windows\Tests.cs"
+        if ($LASTEXITCODE) { throw 'Original tests build failed' }
+        & .\upstream.exe
+        if ($LASTEXITCODE) { throw 'Original tests failed' }
+        $extra=@('AgentTests','WindowFrameTests','ReplyFormatTests') | ForEach-Object { "$PSScriptRoot\tests\$_.cs" }
+        & $csc /out:agent.exe /main:AgentTests /define:LOCAL_TESTS @common @sources @extra
+        if ($LASTEXITCODE) { throw 'Agent tests build failed' }
+        & .\agent.exe
+        if ($LASTEXITCODE) { throw 'Agent tests failed' }
+    }
+    $target=Join-Path $out 'skydive.exe'
+    if ([IO.File]::Exists($target)) { [IO.File]::Replace("$stage\skydive.exe",$target,[System.Management.Automation.Language.NullString]::Value) }
+    else { [IO.File]::Move("$stage\skydive.exe",$target) }
+    Write-Output $target
+} finally {
+    Pop-Location
+    foreach ($name in 'ImportUI.exe','UIANative.dll','upstream.exe','agent.exe','skydive.exe') {
+        $file=Join-Path $stage $name
+        if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+    }
+    [IO.Directory]::Delete($stage,$false)
+}

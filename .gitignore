@@ -1,0 +1,10 @@
+build/
+*.user
+*.exe
+*.dll
+*.bin
+*.pdb
+*.sqlite3*
+.env
+.env.*
+.claude/settings.local.json
