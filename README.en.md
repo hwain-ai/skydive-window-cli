@@ -2,15 +2,26 @@
 
 [한국어](README.md) · **English**
 
-Give ChatGPT Skydive a task from Claude Code, Codex, or Antigravity on Windows. Get the result back in the same conversation.
+**Ask the agent that built a feature to try it out.** Try this in Claude Code, Codex, or Antigravity.
 
-> Use Skydive to test the store we just updated. Add a product to the cart, change the quantity to two, and check the total. Stop before checkout.
+> Use the Skydive skill to test the store we just updated. Add a product to the cart and change the quantity to two. Check that the item subtotal on screen is twice the unit price. Stop before placing an order or paying.
 
-Your agent sends the request to Skydive, reads the result, and checks whether the total is correct. If something goes wrong, you can ask the agent to fix the code and repeat the test in the same conversation.
+Skydive lets ChatGPT see your screen and use your mouse and keyboard to operate apps. With this project, your coding agent can ask Skydive to run the check and get the result in the same conversation. If the subtotal is wrong, you can continue there with a fix and a retest.
 
-## What changes when I use the CLI?
+[Setup and first request](#getting-started) · [Compare the three tools](#three-tools-on-the-same-task) · [Takeaways](#takeaways)
 
-A command-line interface (CLI) lets you control a program by typing commands in a terminal. Your agent can run those commands for you.
+## Which skill should I use?
+
+A skill is **a set of instructions your agent reads**. Once you’ve installed the tools, name the skill and describe the result you want. The agent runs the commands for you.
+
+| What you want | What to ask your agent |
+|---|---|
+| Use the app or browser open on your desktop | “Use the [Skydive skill](.agents/skills/skydive/SKILL.md) to check the search filters in the store I have open.” |
+| Keep working while the agent uses a virtual machine (VM), a separate computer running inside your PC | “Use the [SkyVM skill](.agents/skills/skyvm/SKILL.md) to run the check only inside the VM. I’ll keep using my own desktop.” |
+
+## What changes compared with using Skydive directly?
+
+A command-line interface (CLI) lets you control a program from a terminal, a window where you enter commands. Skydive Windows CLI gives your agent a way to send tasks to Skydive from there.
 
 | | Using Skydive directly | Using the CLI |
 |---|---|---|
@@ -19,136 +30,126 @@ A command-line interface (CLI) lets you control a program by typing commands in 
 | Checking the result | You read the answer and decide what to do | Your agent uses the answer to plan the next step |
 | Repeating a task | You give another instruction | Your agent can request another task within the scope you approved |
 
-## Why I built it
+### Why I built it
 
-I wanted to bring Skydive’s fast desktop interactions into my development and testing workflow. Two things kept slowing me down.
+I kept repeating instructions to Skydive that I’d just given my coding agent. Skydive [starts counting usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) when you start typing or it starts listening. Depending on your plan, it may share an allowance with Codex. I wanted to spend less time explaining the same task twice.
 
-- **Explaining the task again used part of my allowance.** Skydive [starts counting usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) when you start typing or it starts listening. I wanted to avoid repeating instructions I had already given my agent.
-- **Step-by-step browser control took time and consumed tokens.** Tokens are units of text an AI reads or writes. In my Playwright and Computer Use workflows, the agent often needed a fresh view of the page after each action. The CLI lets it send several steps together and request a short result.
-
-For one live calculation, the same answer took 274 bytes in the default response and 53 bytes with `--compact`. This measures output size. Actual time and cost vary by task. Skydive and Codex may share your plan’s usage allowance.
-
-## Three tools on the same task
-
-On the same local Chrome test page, each driver selected a requested product, clicked Confirm, and read a fresh six-digit receipt. Both the click sequence and the returned number had to match. Each driver performed three trials with different targets.
-
-| Tool | Passed | Median duration | Observed text tokens per task | Human interventions during tasks |
-|---|---:|---:|---:|---:|
-| Playwright, prewritten script | 3/3 | 0.102 s | 30 | 0 |
-| Skydive CLI | 3/3 | 6.781 s | 45 | 0 |
-| Windows Computer Use | 3/3 | 10.595 s | 351 | 0 |
-
-**Playwright was fastest on this fixed web test.** The script was ready before timing began. Skydive received a single instruction. The Computer Use measurement included an agent interpreting three accessibility observations and deciding what to click. Browser setup and one initial Windows approval for Skydive were excluded. This small pilot does not establish a general ranking.
-
-Token counts cover the common instruction and the text each tool returned to the agent, using the same tokenizer. **Total model tokens, including internal processing and visual inputs, and actual charges were not available.** [Methods and reproduction](benchmarks/README.md) · [Individual trials](benchmarks/results.csv)
-
-### Do I need Skydive inside the VM?
-
-**For this fixed layout, `skyvm` alone was sufficient.** We repeated the same three cases in one virtual machine.
-
-| VM method | Passed | Median time | Human interventions during the task |
-|---|---:|---:|---:|
-| Host-side `skyvm` with fixed coordinates and optical character recognition | 3/3 | 3.405 s | 0 |
-| One natural-language request per case to Skydive CLI inside the guest | 3/3 | 5.048 s | 0 |
-
-Direct control required code tailored to the page. When layouts change, you can delegate the intermediate steps to Skydive. Both times exclude setup and approval. The earlier Playwright run used the physical host. [VM methodology and limitations](benchmarks/README.md#hyper-v) · [Per-case results](benchmarks/vm-results.csv)
-
-### Which tool fits?
-
-- **Playwright** works well for repeated browser checks with different inputs, precise element assertions and network inspection.
-- **Skydive** can exercise an actual Windows application alongside the browser. Playwright can fill an editor from a file directly. Testing the Open dialog and copy operation in Windows Notepad as part of the same workflow would require additional desktop automation.
-
-## Long documents and instructions
-
-**Use `--plan` for a procedure with branches.** The [cart example](examples/cart.en.md) adds a product only if the cart is empty, adjusts the quantity if necessary and checks the subtotal in one request.
-
-```powershell
-skydive run --plan ".\examples\cart.en.md" --timeout 300 "Use only the local test shop. Never order or pay."
-```
-
-Short plans go directly into the request. If the plan, scope and guidance exceed 800 UTF-16 units, the request asks Skydive to read the plan in Notepad on the same PC. Add `--dry-run` to check the mode without submitting. Use only procedures you reviewed.
-
-**Use `--file` for text to copy unchanged.** Supply a file path and a destination. Here is a draft-only example.
-
-```powershell
-skydive run --file "C:\QA\post.txt" "Paste once into the empty draft in Chrome. Do not publish."
-```
-
-The CLI passes the path. Skydive opens the source in Notepad on the same PC and copies the text. In a separate trial, all 2,974 characters including line breaks matched in 29.185 seconds. The path can remain in task history and the operation can replace your clipboard. Review the result before publishing.
-
-We also tested long instructions displayed on the task page. A fixed 835-character card took 6.967 seconds. A card that initially contained 865 characters and changed after the first selection took 24.365 seconds. Both worked once. This does not establish that an agent will notice arbitrary live edits. Advance each card only after the current step finishes and recheck consequential actions.
+In my earlier workflow, the agent read the state of the screen after each click to decide what to do next. Now it can delegate several steps at once and ask for just the values it needs. If the cart contains two $5 items, the agent can check the subtotal Skydive saw against the $10 it calculated.
 
 ## Getting started
 
-### 1. Set up once
+### 1. Install once
 
-On a Windows x64 PC, open [Skydive in the ChatGPT desktop app](https://learn.chatgpt.com/docs/features/skydive) and finish setup. You need PowerShell 7 and .NET Framework 4.8. Download the repository, open PowerShell in its root folder, and run these commands.
+On 64-bit Windows, you need PowerShell 7 to run the installation scripts and .NET Framework 4.8 to run the tools. Download this repository, open PowerShell in its top-level folder, and run these two lines.
 
 ```powershell
 .\build.ps1 -Tests
 .\install.ps1
 ```
 
-Open a new terminal and run `skydive --version`. If the command is missing, try `& "$HOME\.local\bin\skydive.exe" --version` and check whether that folder is on your user PATH.
+- **To use Skydive**, finish [Skydive setup in the ChatGPT desktop app](https://learn.chatgpt.com/docs/features/skydive) on the PC where the task will run.
+- **To use SkyVM on its own**, [set up and start a VM with Hyper-V](docs/vm.en.md), the Windows feature for running virtual machines. The ChatGPT app is optional for this mode.
 
-### 2. Start a work session
+The installer prints both tool versions when it finishes. If your agent can’t find a tool, [check the installation path](docs/reference.en.md).
 
-Use an agent with local terminal access on the same Windows desktop. A remote cloud environment cannot directly operate your PC.
+### 2. Ask your agent to start
 
-> Use the locally installed skydive command to control the browser and Windows apps. Check the session first. If you need permission to enter tasks, run skydive session start once. I’ll handle the Windows approval. Send one task at a time and return a short result.
+Open a new conversation with an agent that can run terminal commands on this PC. An agent running solely on a remote server can’t access your desktop directly.
 
-| Agent | How to start |
+| Agent | How to choose a skill |
 |---|---|
-| [Claude Code](https://code.claude.com/docs/en/skills) | In this repository, type `/skydive` followed by your request. In another folder, use the prompt above. |
-| [Codex CLI](https://developers.openai.com/codex/skills/) | Start a new conversation, select `$skydive`, and add your request. |
-| [Antigravity](https://antigravity.google/docs/customization-discovery/?tab=cli) | Ask for Skydive in a local workspace. In the CLI, check `/skills` and invoke `/skydive`. |
+| [Claude Code](https://code.claude.com/docs/en/skills) | In this repository, type `/skydive` or `/skyvm` followed by your request. |
+| [Codex](https://developers.openai.com/codex/skills/) | Select `$skydive` or `$skyvm` and add your request. |
+| [Antigravity](https://antigravity.google/docs/customization-discovery/?tab=cli) | Open this project and name the skill and task. Use `/skills` to see the available skills. |
 
-Approve the Windows prompt yourself if it appears. While the session window stays open, agents using the same executable in the same Windows login session can submit more tasks. Closing the session or restarting the PC ends that approval. Your agent may separately ask for permission to run terminal commands.
+**When you can spare your desktop**
 
-### 3. Give your agent a task
+> Use the Skydive skill. Start an approval session if needed. I’ll handle the Windows prompt. In the store I have open, apply a search filter and remove it. Check that the original product list comes back.
 
-> Use Skydive to check search and filtering in the current browser tab.
+**When you want to keep using your desktop** (replace `Skydive-QA` with the name of your VM)
 
-> Find duplicate order numbers in the open Excel sheet. Leave the original unchanged.
+> Use the SkyVM skill to start an approval session for Skydive-QA. Only inside that VM, apply a search filter in the open store and remove it. Check that the original product list comes back. I’ll keep using the host mouse and keyboard.
 
-> After changing the setting, capture just that application window and show it to me.
+An approval session lets you reuse a connection for several tasks. Review any Windows prompt yourself. **Keep the terminal that opens after approval (the session window) open until the work is done.**
 
-Here is an example command your agent can run.
+Each tool reuses its own connection as long as the Windows login and installed executable stay the same. Your agent may separately ask for permission to run commands.
 
-```powershell
-skydive run --launch --compact "Read the current browser tab title. Do not click or type."
-```
+### 3. Hand off long text or a task with several steps
 
-### 4. End the session
+**For text you want copied exactly, give the file path and destination.**
 
-> Close the Skydive approval session.
+> Use the Skydive skill to paste the contents of `C:\QA\post.txt` once into the empty draft open in Chrome. Check the line breaks against the original. Leave it unpublished.
 
-You can also run `skydive session stop`. Stop ongoing tasks and voice listening separately in the official app.
+Save the original as a `.txt` or `.md` file with UTF-8 text encoding on the PC running Skydive. If Skydive is inside a VM, the file needs to be there too.
 
-## Can I keep using my computer?
+Skydive opens the file in Notepad and copies the text. In one separate trial, all 2,974 characters including line breaks matched in 29.185 seconds. The file path can appear in task history, and copying can replace your clipboard contents.
 
-You can take over with the mouse and keyboard. You share the desktop with Skydive, so your input can pause or interfere with its work. The `frame` command saves an image of the requested window after a task. It does not create a separate desktop.
+**When the next step depends on what’s on screen, ask the agent to write the procedure.**
 
-To check progress, `skydive frame vmconnect --capture-only` saves just the VMConnect window as a local PNG without sending another task or moving the pointer or keyboard focus. Windows may briefly highlight the captured window.
+> Use the Skydive skill to test the local store. If the cart is empty, add one product. If it’s already there, don’t add another. Set the quantity to two and check that the item subtotal is twice the unit price. Write the steps to a file and send the whole task in one request. Never order or pay.
 
-### Keep working on your own desktop
+The agent writes [a procedure like this](examples/cart.en.md). Short procedures go directly into the request. For longer ones, Skydive opens the file on the same PC. Review any instructions from outside sources before using them. [On-screen instructions and file-copy trials](benchmarks/README.md#hyper-v)
 
-To let your agent operate a [Hyper-V guest](docs/vm.en.md) while you work on the host, power on the VM and ask your agent to use `skyvm`. It uses the guest's virtual display, keyboard and pointer directly. It consumes no Skydive allowance. Your agent's own usage still applies.
+### 4. Check the result and close the connection
 
-> Start a skyvm approval session for Skydive-QA. Run QA inside that VM only while I use the host. Keep the session open.
+The CLI gives each request a unique tag. Skydive puts the tag and a short answer in the task title. The CLI looks up the matching request in the PC’s local task history and returns the answer to your agent.
 
-Approve Windows once per session. Other programs under the same Windows login can use the session. Keep the approval window open and leave input focus outside the VM viewer. When finished, run `skyvm Skydive-QA stop`. This leaves the VM running.
+A total can be correct even if the last digit is cut off on screen. Here’s how to check the layout too.
 
-In a live Windows 11 Pro guest, one approval covered opening Run, typing digits and clicking Cancel with the guest pointer. The host also registered input. [Commands and precautions](docs/vm.en.md) · [Agent skill](.agents/skills/skyvm/SKILL.md)
+> Show me a screenshot of just the browser window with the cart you checked.
 
-For natural-language commands executed by Skydive itself, run the agent and Skydive **inside the guest**. Use physical hardware when testing real GPU performance, USB devices or a session available only on the host.
+The agent saves an image of that window. It can do this without repeating the task or moving your mouse.
 
-The viewer opens on the right in a smaller window with one display, uses the secondary screen with two, and shows a display picker with three or more. Substitute the name of your existing VM.
+> We’re done. Close the approval session we used.
 
-```powershell
-.\tools\Watch-SkydiveVM.ps1 -Preview
-.\tools\Watch-SkydiveVM.ps1 -VMName "Skydive-QA" -Start
-```
+Closing the SkyVM connection leaves the VM running. Stop any active Skydive task or voice listening separately in the ChatGPT app. After you close the session window or restart Windows, the next session needs a new approval.
+
+## How can the agent work while I use my PC?
+
+When Skydive is clicking on your desktop, typing in another window [can interrupt its work, and it may resume when you pause](https://learn.chatgpt.com/docs/features/skydive). Even with two monitors, you share the mouse and keyboard.
+
+**With the SkyVM skill**, the agent on your PC gets a still image of the VM’s display. It finds the button in that image, uses the VM’s own mouse and keyboard, then checks a fresh image. Direct control uses no Skydive allowance. Your agent’s own usage still applies.
+
+**To have Skydive handle several steps at once**, run ChatGPT, Skydive CLI, and the target app inside the VM. You can ask your agent on the host to use the SkyVM skill to launch the CLI inside the VM. Avoid sending other input to the VM while Skydive is working.
+
+The [VM viewer](docs/vm.en.md) opens in a small window on the right with one monitor, on the secondary display with two, and on a display you choose with three or more. Click outside the viewer before typing on your own PC. Test on physical hardware when graphics performance or an attached USB device matters.
+
+## Three tools on the same task
+
+On a mock order page in Chrome, each tool selected a product, clicked Confirm, and read a fresh six-digit receipt. A pass required both clicks exactly once in order and the correct number. No real orders were placed.
+
+| Tool | Passed | Median duration | Text tokens per task | Human interventions during tasks |
+|---|---:|---:|---:|---:|
+| Playwright, prewritten script | 3/3 | 0.102 s | 30 | 0 |
+| Skydive CLI | 3/3 | 6.781 s | 45 | 0 |
+| Windows Computer Use | 3/3 | 10.595 s | 351 | 0 |
+
+The median is the middle of three times sorted from fastest to slowest. We excluded script writing, browser setup, and initial Windows approval.
+
+- **Playwright**, a browser automation tool, ran a prewritten script.
+- **Skydive** received one instruction per product. Timing included the wait for its answer.
+- **Windows Computer Use** let the agent operate the screen directly. Timing included reading control names and screen state three times and deciding what to do.
+
+Tokens are units used to count the text an AI reads or writes. We counted only the common instruction and the text returned to the agent. **We couldn’t measure total token usage or charges. Images and internal model processing are excluded.** [Methods](benchmarks/README.md) · [Individual trials](benchmarks/results.csv)
+
+### Did the VM need Skydive?
+
+SkyVM and a small program that read numbers from the image handled this fixed layout without Skydive. We repeated the three product checks in the same VM.
+
+| Method in the VM | Passed | Median time | Human interventions during the task |
+|---|---:|---:|---:|
+| SkyVM clicked preset positions and local software read the receipt from the image | 3/3 | 3.405 s | 0 |
+| Skydive CLI inside the VM received one instruction per product | 3/3 | 5.048 s | 0 |
+
+The first method used code tailored to the layout. In the second, Skydive found the buttons. Both excluded setup and approval. For the second, we timed only the command inside the VM through its response. These trials were separate from the host measurements. [Timing details](benchmarks/README.md#hyper-v) · [Individual trials](benchmarks/vm-results.csv)
+
+## Takeaways
+
+**Skydive CLI could replace Windows Computer Use for this mock order. But for a repeatable web test, the prewritten Playwright script was fastest.** Three trials per tool are too few to predict the ranking for other tasks.
+
+- **Playwright** works well for repeated browser checks with different inputs and for checking exact values on a page or in a server response.
+- **Skydive** can exercise Windows apps alongside a browser, including the menus and dialogs a person would use. For example, Playwright can fill a web form directly from a file. But to test opening the file through Notepad’s File menu and copying its contents, you also need Windows desktop automation.
+- **Use a VM if you need your desktop.** Skydive’s clicks and typing can interfere with your work on the same desktop. Running the task in a VM lets you keep writing code or using other apps on the host.
 
 ## Before you use it
 
