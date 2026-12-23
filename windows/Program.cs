@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 internal static class Program {
-    const string Version="0.4.1";
+    const string Version="0.4.2";
     const string Source="skydive_task_title";
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static Options options;
@@ -53,14 +53,14 @@ internal static class Program {
         internal string Hint {
             get {
                 switch(Reason) {
-                    case "closed":return "Skydive가 닫혀 있습니다. skydive open으로 열 수 있습니다.";
-                    case "setup_required":return "공식 앱에서 Skydive 초기 설정을 완료하세요.";
-                    case "locked":return "잠금이 해제된 Windows 데스크톱이 필요합니다.";
-                    case "access_denied":return "입력창에 접근할 수 없습니다. 사용자가 skydive session start로 세션을 승인할 수 있습니다.";
-                    case "draft":return "작성 중인 초안을 유지했습니다. 입력창이 비어 있어야 합니다.";
-                    case "busy":return "진행 중인 작업이 있습니다. 전송하지 않았습니다.";
+                    case "closed":return Messages.Pick("Skydive가 닫혀 있습니다. skydive open으로 열 수 있습니다.","Skydive is closed. Run skydive open to start it.");
+                    case "setup_required":return Messages.Pick("공식 앱에서 Skydive 초기 설정을 완료하세요.","Finish Skydive setup in the official app.");
+                    case "locked":return Messages.Pick("잠금이 해제된 Windows 데스크톱이 필요합니다.","Unlock the Windows desktop first.");
+                    case "access_denied":return Messages.Pick("입력창에 접근할 수 없습니다. 사용자가 skydive session start로 세션을 승인할 수 있습니다.","Cannot access the input field. You can approve a session with skydive session start.");
+                    case "draft":return Messages.Pick("작성 중인 초안을 유지했습니다. 입력창이 비어 있어야 합니다.","Your draft was preserved. The input field must be empty.");
+                    case "busy":return Messages.Pick("진행 중인 작업이 있습니다. 전송하지 않았습니다.","A task is already running. Nothing was sent.");
                     case "result_store":return StoreError;
-                    case "composer":return "Skydive의 컴퓨터 제어 입력창을 열고 상태를 확인하세요.";
+                    case "composer":return Messages.Pick("Skydive의 컴퓨터 제어 입력창을 열고 상태를 확인하세요.","Open the Control computer field in Skydive and check the status again.");
                     default:return null;
                 }
             }
@@ -80,7 +80,7 @@ internal static class Program {
         }
         try { db=new TaskStore(TaskStore.Locate());r.Store=true; }
         catch(IOException ex) {r.StoreError=ex.Message;}
-        catch(UnauthorizedAccessException) {r.StoreError="작업 기록을 읽을 권한이 없습니다.";}
+        catch(UnauthorizedAccessException) {r.StoreError=Messages.Pick("작업 기록을 읽을 권한이 없습니다.","Permission denied while reading task records.");}
         return r;
     }
     static Readiness InspectWhenReady(bool launch,out TaskStore db) {
@@ -116,7 +116,7 @@ internal static class Program {
             if(ui!=null && ui.State=="idle")return WindowFrame.Capture(target,id);
             Thread.Sleep(200);
         } while(timer.Elapsed.TotalSeconds<5);
-        throw new IOException("대기 상태를 확인하지 못해 이미지를 저장하지 않았습니다.");
+        throw new IOException(Messages.Pick("대기 상태를 확인하지 못해 이미지를 저장하지 않았습니다.","Could not confirm that Skydive was idle. No image was saved."));
     }
     internal static int Finish(Options opt,Ticket t,string state,string raw,Client client) {
         string text=raw,format=t.Format??"text",warning=null;
@@ -124,7 +124,7 @@ internal static class Program {
         string path=null;
         if(state=="result" && !ReplyFormat.TryParse(format,raw,out text,out data)) {
             state="invalid_response";
-            warning="요청한 응답 형식과 일치하지 않습니다. 작업을 다시 보내지 마세요.";
+            warning=Messages.Pick("요청한 응답 형식과 일치하지 않습니다. 작업을 다시 보내지 마세요.","The reply does not match the requested format. Do not resend the task.");
         }
         if(state=="result" && opt.Command=="frame") {
             try {path=Frame(opt.Target,t.Id,client); state="frame_ready";}
@@ -163,7 +163,7 @@ internal static class Program {
             if(opt.Command=="result" || grace.ElapsedMilliseconds>2500 || timer.Elapsed.TotalSeconds>=opt.Timeout)
                 return Print(new {id=ticket.Id,state=state=="pending" && opt.Command!="result"?"timeout":state,
                     submitted=submitted,retryable=false,elapsed_ms=clock.ElapsedMilliseconds,
-                    warning="전송을 반복하지 마세요. 같은 ID로 result 또는 wait를 사용하세요. 대기 종료는 작업 취소가 아닙니다."},2);
+                    warning=Messages.Pick("전송을 반복하지 마세요. 같은 ID로 result 또는 wait를 사용하세요. 대기 종료는 작업 취소가 아닙니다.","Do not resend. Use result or wait with the same ID. Ending the wait does not cancel the task.")},2);
             Thread.Sleep(250);
         } while(true);
     }
@@ -178,8 +178,8 @@ internal static class Program {
             usage="skydive status | --check | open | run TASK | send TASK | prepare TASK | wait ID | result ID | frame TARGET TASK",
             session="skydive session start | status | stop",
             options="--format text|json|lines | --url | --stdin | --timeout 1..3600 | --compact | --timing | --launch | --dry-run",
-            frame="Use an explicit process name, hwnd:12345, or screen (primary display).",
-            note="한 번에 한 작업만 보냅니다. --dry-run은 요청 미리보기입니다. Skydive는 실제 화면을 조작하며 요청과 답변이 앱에 남을 수 있습니다."
+            frame=Messages.Pick("프로세스명, hwnd:12345 또는 screen(기본 모니터)을 지정하세요.","Use an explicit process name, hwnd:12345, or screen (primary display)."),
+            note=Messages.Pick("한 번에 한 작업만 보냅니다. --dry-run은 요청 미리보기입니다. Skydive는 실제 화면을 조작하며 요청과 답변이 앱에 남을 수 있습니다.","Send one task at a time. Use --dry-run to preview it. Skydive controls your desktop and may retain requests and replies.")
         });
         if(o.DryRun) return Print(new {state="preview",submitted=false,command=o.Command,format=o.Format,
             target=o.Target,timeout=o.Timeout,request=Ticket.Request(o.Value,o.Url,o.Format,"PREVIEW_ONLY")});
@@ -199,8 +199,9 @@ internal static class Program {
                 return Status(ready);
             }
             if(o.Dispatch && ready.AppVersion!=Native.TestedAppVersion) {
-                Console.Error.WriteLine("Skydive 앱 버전 확인 필요 ("+(ready.AppVersion??"unknown")+
-                    "). 검증 기준 "+Native.TestedAppVersion+". skydive status에서 호환성을 확인하세요.");
+                Console.Error.WriteLine(Messages.Pick("Skydive 앱 버전 확인 필요 ({0}). 검증 기준 {1}. skydive status에서 호환성을 확인하세요.",
+                    "Check the Skydive app version ({0}). Tested with {1}. Run skydive status to check compatibility."),
+                    ready.AppVersion??Messages.Pick("알 수 없음","unknown"),Native.TestedAppVersion);
             }
             if(o.Dispatch && !ready.Ready)return Fail(ready.Hint,ready.Reason,ready.Reason=="busy");
             Ticket.EnsureRoot();

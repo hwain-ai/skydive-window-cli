@@ -23,17 +23,17 @@ internal sealed class Ticket {
     internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SkydiveAXCLI","tickets-v1");
 #endif
     internal static void EnsureRoot() {
-        if(!Path.IsPathRooted(Root))throw new IOException("사용자 경로를 확인할 수 없습니다.");
+        if(!Path.IsPathRooted(Root))throw new IOException(Messages.Pick("사용자 경로를 확인할 수 없습니다.","Could not determine the user directory."));
         foreach(var dir in new[]{Path.GetDirectoryName(Root),Root}) {
             Directory.CreateDirectory(dir);
-            if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException("연결된 저장 폴더를 사용할 수 없습니다.");
+            if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException(Messages.Pick("연결된 저장 폴더를 사용할 수 없습니다.","Cannot use a linked storage directory."));
         }
     }
     internal static string Hash(string text) {
         using(var h=SHA256.Create()) return Convert.ToBase64String(h.ComputeHash(new UTF8Encoding(false,true).GetBytes(text)));
     }
     internal static string FileName(string id) {
-        if(!ValidId(id)) throw new InvalidDataException("유효하지 않은 작업 ID입니다.");
+        if(!ValidId(id)) throw new InvalidDataException(Messages.Pick("유효하지 않은 작업 ID입니다.","Invalid task ID."));
         return Path.Combine(Root,id+".bin");
     }
     internal static bool ValidId(string id) { return id!=null && Regex.IsMatch(id,@"\AZK[0-9]{6}\z"); }
@@ -63,28 +63,28 @@ internal sealed class Ticket {
     }
     internal static Ticket Load(string id) {
         string path=FileName(id);
-        if(!File.Exists(path)) throw new IOException("해당 작업 번호의 로컬 기록이 없습니다.");
+        if(!File.Exists(path)) throw new IOException(Messages.Pick("해당 작업 번호의 로컬 기록이 없습니다.","No local receipt exists for this task ID."));
         var fi=new FileInfo(path);
-        if((fi.Attributes&FileAttributes.ReparsePoint)!=0 || fi.Length>16384) throw new IOException("유효하지 않은 로컬 기록입니다.");
+        if((fi.Attributes&FileAttributes.ReparsePoint)!=0 || fi.Length>16384) throw new IOException(Messages.Pick("유효하지 않은 로컬 기록입니다.","Invalid local receipt."));
         var bytes=ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser);
         var t=new JavaScriptSerializer().Deserialize<Ticket>(Encoding.UTF8.GetString(bytes));
         if(t==null || t.Id!=id || t.Before<0 || t.Tag==null || !Regex.IsMatch(t.Tag,@"\A[A-F0-9]{16}\z") ||
-            String.IsNullOrEmpty(t.RequestHash) || String.IsNullOrEmpty(t.Profile)) throw new IOException("로컬 기록이 요청과 일치하지 않습니다.");
+            String.IsNullOrEmpty(t.RequestHash) || String.IsNullOrEmpty(t.Profile)) throw new IOException(Messages.Pick("로컬 기록이 요청과 일치하지 않습니다.","The local receipt does not match the request."));
         return t;
     }
     internal TaskRow Match(IEnumerable<TaskRow> rows) {
         var matches=rows.Where(r=>r.id>Before && r.request!=null && Hash(r.request)==RequestHash).ToArray();
-        if(matches.Length>1) throw new InvalidDataException("같은 작업이 여러 건이어서 결과를 선택하지 않았습니다.");
+        if(matches.Length>1) throw new InvalidDataException(Messages.Pick("같은 작업이 여러 건이어서 결과를 선택하지 않았습니다.","Multiple tasks matched. No result was selected."));
         if(matches.Length==0) {
-            if(Row>0) throw new InvalidDataException("연결된 작업이 사라졌거나 변경됐습니다.");
+            if(Row>0) throw new InvalidDataException(Messages.Pick("연결된 작업이 사라졌거나 변경됐습니다.","The associated task was removed or changed."));
             return null;
         }
         var current=matches[0];
         Guid g;
         if(current.source!="typed" || !Guid.TryParseExact(current.submission_id,"D",out g) || g==Guid.Empty)
-            throw new InvalidDataException("유효하지 않은 작업 출처 또는 제출 번호입니다.");
+            throw new InvalidDataException(Messages.Pick("유효하지 않은 작업 출처 또는 제출 번호입니다.","Invalid task source or submission ID."));
         if(Row!=0 && (Row!=current.id || Submission!=current.submission_id))
-            throw new InvalidDataException("제출 번호가 바뀌어 답변을 반환하지 않았습니다.");
+            throw new InvalidDataException(Messages.Pick("제출 번호가 바뀌어 답변을 반환하지 않았습니다.","The submission ID changed. No reply was returned."));
         return current;
     }
     internal string Decode(TaskRow row,out string text) {

@@ -29,8 +29,8 @@ internal static class WindowFrame {
     }
 
     internal static IntPtr SingleWindow(IntPtr[] candidates) {
-        if (candidates.Length == 0) throw new IOException("표시 중인 대상 창이 없습니다. 숨김 또는 최소화 상태를 확인하세요.");
-        if (candidates.Length != 1) throw new IOException("창이 여러 개입니다. 원하는 창 번호를 지정하세요. " +
+        if (candidates.Length == 0) throw new IOException(Messages.Pick("표시 중인 대상 창이 없습니다. 숨김 또는 최소화 상태를 확인하세요.","No visible target window. Check whether it is hidden or minimized."));
+        if (candidates.Length != 1) throw new IOException(Messages.Pick("창이 여러 개입니다. 원하는 창 번호를 지정하세요. ","Multiple windows found. Specify a window handle. ") +
             String.Join(", ", candidates.Select(h => "hwnd:" + h.ToInt64().ToString(CultureInfo.InvariantCulture))));
         return candidates[0];
     }
@@ -55,9 +55,9 @@ internal static class WindowFrame {
         if (owner == 0 || Native.Pid(handle) != owner || !Native.Windows(owner).Contains(handle) ||
             DwmGetWindowAttribute(handle, 14, out cloaked, sizeof(int)) != 0 || cloaked != 0 ||
             !Native.GetWindowRect(handle, out r) || IsHungAppWindow(handle))
-            throw new IOException("대상 창이 사라졌거나 표시 상태를 확인할 수 없습니다.");
+            throw new IOException(Messages.Pick("대상 창이 사라졌거나 표시 상태를 확인할 수 없습니다.","The target window disappeared or its visibility could not be verified."));
         if (GetWindowDisplayAffinity(handle, out affinity) && affinity != 0)
-            throw new IOException("화면 캡처가 제한된 창입니다.");
+            throw new IOException(Messages.Pick("화면 캡처가 제한된 창입니다.","This window restricts screen capture."));
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
     }
 
@@ -66,7 +66,7 @@ internal static class WindowFrame {
         var dc = graphics.GetHdc();
         try {
             if (!PrintWindow(handle, dc, RenderFullContent))
-                throw new IOException("앱이 창 이미지 요청을 처리하지 못했습니다.");
+                throw new IOException(Messages.Pick("앱이 창 이미지 요청을 처리하지 못했습니다.","The app could not provide an image of its window."));
         } finally { graphics.ReleaseHdc(dc); }
     }
 
@@ -92,22 +92,22 @@ internal static class WindowFrame {
     }
 
     internal static string Capture(string target, string id) {
-        if (!ValidTarget(target) || !Ticket.ValidId(id)) throw new ArgumentException("캡처 대상 또는 작업 번호가 올바르지 않습니다.");
-        if (!Native.HasDesktop()) throw new IOException("잠금이 해제된 데스크톱이 필요합니다.");
+        if (!ValidTarget(target) || !Ticket.ValidId(id)) throw new ArgumentException(Messages.Pick("캡처 대상 또는 작업 번호가 올바르지 않습니다.","Invalid capture target or task ID."));
+        if (!Native.HasDesktop()) throw new IOException(Messages.Pick("잠금이 해제된 데스크톱이 필요합니다.","Unlock the desktop first."));
         bool screen = target == "screen";
         IntPtr handle = screen ? IntPtr.Zero : Resolve(target);
         int pid = screen ? 0 : Native.Pid(handle);
         Rectangle bounds = screen ? Screen.PrimaryScreen.Bounds : WindowBounds(handle, pid);
         if (bounds.Width < 1 || bounds.Height < 1 || (long)bounds.Width * bounds.Height > 40000000)
-            throw new IOException("캡처 대상 크기가 지원 범위를 벗어났습니다.");
+            throw new IOException(Messages.Pick("캡처 대상 크기가 지원 범위를 벗어났습니다.","Unsupported capture size."));
         using (var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb)) {
             using (var g = Graphics.FromImage(image)) {
                 if (screen) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
                 else RenderWindow(g, handle);
             }
             if (!Native.HasDesktop() || (!screen && (Resolve(target) != handle || WindowBounds(handle, pid) != bounds)))
-                throw new IOException("캡처 중 대상이 변경되어 저장하지 않았습니다.");
-            if (Blank(image)) throw new IOException("검은 화면만 반환되어 저장하지 않았습니다.");
+                throw new IOException(Messages.Pick("캡처 중 대상이 변경되어 저장하지 않았습니다.","The target changed during capture. No image was saved."));
+            if (Blank(image)) throw new IOException(Messages.Pick("검은 화면만 반환되어 저장하지 않았습니다.","The captured image was black. No image was saved."));
             return Save(image, id);
         }
     }

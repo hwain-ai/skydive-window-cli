@@ -66,7 +66,7 @@ internal sealed class Client {
         yield return start;
         var children=start.FindAll(TreeScope.TreeScope_Descendants,api.CreateTrueCondition());
         int count=children.Length;
-        if(count>4096) throw new InvalidOperationException("Skydive 창의 전체 상태를 확인할 수 없습니다.");
+        if(count>4096) throw new InvalidOperationException(Messages.Pick("Skydive 창의 전체 상태를 확인할 수 없습니다.","Could not verify the complete Skydive window state."));
         for(int i=0;i<count;++i) {
             var e=children.GetElement(i);
             if(e.CurrentProcessId==pid) yield return e;
@@ -109,28 +109,28 @@ internal sealed class Client {
     }
     internal void Enter(string text) {
         var s=Read();
-        if(s.Blocked) throw new InvalidOperationException("Windows가 입력창 접근을 거부해 전송하지 않았습니다.");
-        if(s.Setup) throw new InvalidOperationException("Skydive 초기 설정이 필요해 전송하지 않았습니다.");
-        if(s.State=="closed") throw new InvalidOperationException("Skydive가 닫혀 있어 전송하지 않았습니다.");
-        if(s.HasDraft) throw new InvalidOperationException("기존 초안을 유지하고 전송하지 않았습니다.");
-        if(!s.Ready) throw new InvalidOperationException("작업 중이거나 입력창이 없어 전송하지 않았습니다. 상태를 확인하세요.");
+        if(s.Blocked) throw new InvalidOperationException(Messages.Pick("Windows가 입력창 접근을 거부해 전송하지 않았습니다.","Windows denied access to the input field. Nothing was sent."));
+        if(s.Setup) throw new InvalidOperationException(Messages.Pick("Skydive 초기 설정이 필요해 전송하지 않았습니다.","Skydive setup is required. Nothing was sent."));
+        if(s.State=="closed") throw new InvalidOperationException(Messages.Pick("Skydive가 닫혀 있어 전송하지 않았습니다.","Skydive is closed. Nothing was sent."));
+        if(s.HasDraft) throw new InvalidOperationException(Messages.Pick("기존 초안을 유지하고 전송하지 않았습니다.","Your draft was preserved. Nothing was sent."));
+        if(!s.Ready) throw new InvalidOperationException(Messages.Pick("작업 중이거나 입력창이 없어 전송하지 않았습니다. 상태를 확인하세요.","Skydive is busy or the input field is unavailable. Nothing was sent. Check the status."));
         if(s.Field==null) {
             var open=s.OpenButton.GetCurrentPattern(10000) as IUIAutomationInvokePattern;
-            if(open==null) throw new InvalidOperationException("컴퓨터 제어 입력창을 열어야 합니다. 전송하지 않았습니다.");
+            if(open==null) throw new InvalidOperationException(Messages.Pick("컴퓨터 제어 입력창을 열어야 합니다. 전송하지 않았습니다.","Open the Control computer field. Nothing was sent."));
             open.Invoke();
             for(int i=0;i<25 && s.Field==null;++i) { Thread.Sleep(120); s=Read(); if(s.Stopped || s.Working) break; }
         }
         if(!s.Ready || s.Field==null || s.Value==null || s.Value.CurrentValue!="")
-            throw new InvalidOperationException("빈 입력창이 없어 전송하지 않았습니다.");
+            throw new InvalidOperationException(Messages.Pick("빈 입력창이 없어 전송하지 않았습니다.","No empty input field was found. Nothing was sent."));
         s.Field.SetFocus();
         Thread.Sleep(180);
         s=Read();
         if(!s.Ready || !Focused(s) || s.Value==null || s.Value.CurrentValue!="")
-            throw new InvalidOperationException("입력 위치를 확인할 수 없어 전송하지 않았습니다.");
+            throw new InvalidOperationException(Messages.Pick("입력 위치를 확인할 수 없어 전송하지 않았습니다.","Could not verify input focus. Nothing was sent."));
         s.Value.SetValue(text);
         Thread.Sleep(200);
         s=Read();
         if(s.State!="idle" || !Focused(s) || s.Value==null || s.Value.CurrentValue!=text || !Native.Submit(pid,s.Root))
-            throw new InvalidOperationException("초안 또는 입력 위치를 확인하지 못했습니다. 다시 보내기 전에 Skydive 입력창을 확인하세요.");
+            throw new InvalidOperationException(Messages.Pick("초안 또는 입력 위치를 확인하지 못했습니다. 다시 보내기 전에 Skydive 입력창을 확인하세요.","Could not verify the draft or input focus. Check the Skydive input field before resending."));
     }
 }

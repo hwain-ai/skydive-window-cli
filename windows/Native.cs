@@ -58,7 +58,7 @@ internal static class Native {
             [MarshalAs(UnmanagedType.LPWStr)] string arguments,uint options,out uint pid);
     }
     internal static void Launch() {
-        if (!HasDesktop()) throw new InvalidOperationException("잠금이 해제된 Windows 바탕 화면이 필요합니다.");
+        if (!HasDesktop()) throw new InvalidOperationException(Messages.Pick("잠금이 해제된 Windows 바탕 화면이 필요합니다.","Unlock the Windows desktop first."));
         if (ClientPid()!=0) return;
         var type=Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"),true);
         var manager=(ActivationManager)Activator.CreateInstance(type);
@@ -137,7 +137,7 @@ internal static class Native {
             try { if (IsOfficial(p.Id) && p.SessionId==session) ids.Add(p.Id); }
             catch (InvalidOperationException) { }
         }
-        if (ids.Count>1) throw new InvalidOperationException("실행 중인 Skydive가 여러 개입니다.");
+        if (ids.Count>1) throw new InvalidOperationException(Messages.Pick("실행 중인 Skydive가 여러 개입니다.","Multiple instances of Skydive are running."));
         return ids.Count==0 ? 0 : ids[0];
     }
     internal static List<IntPtr> Windows(int pid) {

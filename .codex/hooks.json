@@ -8,7 +8,7 @@
             "type": "command",
             "command": "pwsh -NoProfile -NonInteractive -File \"$(git rev-parse --show-toplevel)/tools/pre-tool-use.ps1\"",
             "timeout": 150,
-            "statusMessage": "Skydive 커밋 전 회귀 검사"
+            "statusMessage": "Skydive regression tests · 커밋 전 회귀 검사"
           }
         ]
       }

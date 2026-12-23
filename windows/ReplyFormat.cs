@@ -10,7 +10,7 @@ internal static class ReplyFormat {
             case null: case "text": return "";
             case "json": return "Return the answer as one compact JSON object or array, without markdown or duplicate keys. Preserve IDs and long numbers as strings.";
             case "lines": return "Return the answer as a compact JSON array of strings, one item per line in order, without markdown. Use empty strings for blank lines.";
-            default: throw new ArgumentException("Unsupported reply format.", "format");
+            default: throw new ArgumentException(Messages.Pick("지원하지 않는 응답 형식입니다.","Unsupported reply format."), "format");
         }
     }
 

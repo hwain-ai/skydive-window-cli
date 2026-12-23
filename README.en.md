@@ -85,6 +85,6 @@ You can take over with the mouse and keyboard. You share the desktop with Skydiv
 - Other programs in your Windows login session can also invoke the installed CLI while the session is open. Close it when you finish.
 - The app may retain requests and replies. Keep passwords and verification codes out of tasks. Check the previous task before resending a delayed request.
 
-[Command reference, troubleshooting, and regression tests (Korean)](docs/reference.ko.md) · [MIT license](LICENSE)
+[Command reference, troubleshooting, and regression tests](docs/reference.en.md) · [MIT license](LICENSE)
 
 Based on [Wangnov’s Windows implementation](https://github.com/Wangnov/skydive-cli), with ideas from [PallavAg’s Mac CLI](https://github.com/PallavAg/skydive-mac-cli).

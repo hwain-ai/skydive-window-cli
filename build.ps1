@@ -3,7 +3,7 @@ param([switch]$Tests)
 $ErrorActionPreference='Stop'
 $fw=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $csc=Join-Path $fw 'csc.exe'
-if (!(Test-Path -LiteralPath $csc)) { throw '.NET Framework x64가 필요합니다.' }
+if (!(Test-Path -LiteralPath $csc)) { throw 'The x64 .NET Framework compiler is required. / .NET Framework x64 컴파일러가 필요합니다.' }
 $out=Join-Path $PSScriptRoot 'build'
 [IO.Directory]::CreateDirectory($out) | Out-Null
 $stage=Join-Path $out ([guid]::NewGuid().ToString('N'))
@@ -15,7 +15,7 @@ try {
     if ($LASTEXITCODE) { throw 'ImportUI build failed' }
     & .\ImportUI.exe
     if ($LASTEXITCODE) { throw 'UI Automation import failed' }
-    $sources=@('Native','Client','TaskStore','Ticket','Options','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
     $common=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/link:UIANative.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
     & $csc /out:skydive.exe @common @sources
     if ($LASTEXITCODE) { throw 'CLI build failed' }
@@ -29,6 +29,7 @@ try {
         if ($LASTEXITCODE) { throw 'Agent tests build failed' }
         & .\agent.exe
         if ($LASTEXITCODE) { throw 'Agent tests failed' }
+        & "$PSScriptRoot\tests\LanguageTests.ps1" -Executable "$stage\skydive.exe"
     }
     $target=Join-Path $out 'skydive.exe'
     if ([IO.File]::Exists($target)) { [IO.File]::Replace("$stage\skydive.exe",$target,[System.Management.Automation.Language.NullString]::Value) }

@@ -9,7 +9,7 @@
             "command": "pwsh -NoProfile -NonInteractive -File \"$env:CLAUDE_PROJECT_DIR/tools/pre-tool-use.ps1\"",
             "shell": "powershell",
             "timeout": 150,
-            "statusMessage": "Skydive 커밋 전 회귀 검사"
+            "statusMessage": "Skydive regression tests · 커밋 전 회귀 검사"
           }
         ]
       }
