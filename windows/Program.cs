@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 internal static class Program {
-    const string Version="0.5.1";
+    const string Version="0.5.2";
     const string Source="skydive_task_title";
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static Options options;
@@ -106,6 +106,7 @@ internal static class Program {
             app_version=r.AppVersion,version_check=versionState},code);
         return Print(new {ok=r.Ready,ready=r.Ready,state=r.UI.State,kind=r.Reason,composer=r.UI.HasEditor,
             ui_access=r.Access,desktop=r.Desktop,draft=r.UI.HasDraft,result_store=r.Store,source=Source,
+            editor_text=r.UI.EditorText,saved_label=r.UI.SavedLabel,voice_error=r.UI.VoiceError,
             app_version=r.AppVersion,version_check=versionState,tested_app_version=Native.TestedAppVersion,
             store_schema=r.Store?(int?)TaskStore.SupportedSchema:null,store_error=r.StoreError,
             via_session=r.UI.ViaSession,submitted=false,retryable=r.Reason=="busy",hint=r.Hint,version=Version},code);
@@ -189,14 +190,20 @@ internal static class Program {
             return Print(new {state=running?"session_active":"session_closed",active=running,submitted=false});
         }
         if(o.Command=="help")return Print(new {
-            usage="skydive status | --check | open | run TASK | send TASK | prepare TASK | wait ID | result ID | frame TARGET TASK",
+            usage="skydive status | --check | open | run TASK | send TASK | prepare TASK | wait ID | result ID | frame TARGET TASK | frame TARGET --capture-only",
             session="skydive session start | status | stop",
             options="--format text|json|lines | --url | --stdin | --file PATH | --plan PATH | --timeout 1..3600 | --compact | --timing | --launch | --dry-run",
             file=Messages.Pick("로컬 .txt/.md 원문은 경로만 전달합니다. 같은 PC의 메모장에서 열어 복사합니다.","Pass only a local .txt/.md path. Skydive opens the original in Notepad on the same PC."),
             plan=Messages.Pick("검토한 UTF-8 .md/.txt 절차와 작업 범위를 지정하세요. 짧으면 직접 전송하고 길면 메모장으로 읽도록 요청합니다.","Provide a reviewed UTF-8 .md/.txt procedure and a task scope. Short plans go inline. Skydive reads longer plans in Notepad."),
             frame=Messages.Pick("프로세스명, hwnd:12345 또는 screen(기본 모니터)을 지정하세요.","Use an explicit process name, hwnd:12345, or screen (primary display)."),
+            capture_only=Messages.Pick("지정한 창만 PNG로 저장합니다. Skydive 작업을 보내지 않습니다.","Save one window as PNG without sending a Skydive task."),
             note=Messages.Pick("한 번에 한 작업만 보냅니다. --dry-run은 요청 미리보기입니다. Skydive는 실제 화면을 조작하며 요청과 답변이 앱에 남을 수 있습니다.","Send one task at a time. Use --dry-run to preview it. Skydive controls your desktop and may retain requests and replies.")
         });
+        if(o.CaptureOnly) {
+            if(o.DryRun)return Print(new {state="preview",submitted=false,command="frame",target=o.Target,capture_only=true});
+            Native.SetProcessDpiAwarenessContext((IntPtr)(-4));
+            return Print(new {state="frame_ready",submitted=false,path=WindowFrame.CaptureOnly(o.Target)});
+        }
         if(o.PlanMode!=null && !o.DryRun) Console.Error.WriteLine("plan_mode="+o.PlanMode);
         if(o.DryRun) return Print(new {state="preview",submitted=false,command=o.Command,format=o.Format,plan_mode=o.PlanMode,
             target=o.Target,timeout=o.Timeout,request=Ticket.Request(o.Value,o.Url,o.Format,"PREVIEW_ONLY")});
@@ -211,6 +218,16 @@ internal static class Program {
         if(o.Command=="prepare")active=new TaskStore(TaskStore.Locate());
         else ready=InspectWhenReady(o.Launch || o.Command=="open",out active);
         using(var db=active) {
+            if(o.Command=="open" && ready.UI.SavedLabel=="text" && !ready.UI.HasEditor && ready.Desktop && ready.Access==true) {
+                if(ready.UI.ViaSession) {
+                    Session.Exchange("reveal");
+                    ready.UI=Session.Probe()??ready.UI;
+                } else {
+                    var viewer=new Client(ready.Pid);
+                    viewer.RevealDraft();
+                    ready.UI=viewer.Read();
+                }
+            }
             if(o.Command=="status" || o.Command=="open") {
                 if(db!=null)db.HighWater();
                 return Status(ready);
@@ -235,6 +252,10 @@ internal static class Program {
                     if(client==null)Session.Enter(request);
                     else client.Enter(request);
                     Mark("entered");
+                } catch(NotSentException ex) {
+                    submitted=false;
+                    currentId=null;
+                    return Fail(ex.Message,"not_sent");
                 } catch(Exception) {
                     if(!ConfirmReceipt(t,()=>db.Read(t),Math.Min(3000,o.Timeout*1000)))throw;
                     Mark("reconciled");

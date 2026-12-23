@@ -15,8 +15,9 @@ try {
     if ($LASTEXITCODE) { throw 'ImportUI build failed' }
     & .\ImportUI.exe
     if ($LASTEXITCODE) { throw 'UI Automation import failed' }
-    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','PayloadFile','ReplyFormat','WindowFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
+    $sources=@('Messages','Native','Client','TaskStore','Ticket','Options','PayloadFile','ReplyFormat','WindowFrame','GraphicsFrame','Session','Program') | ForEach-Object { "$PSScriptRoot\windows\$_.cs" }
     $common=@('/nologo','/optimize+','/platform:x64','/codepage:65001','/target:exe','/link:UIANative.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll')
+    $common+=@(& "$PSScriptRoot\tools\frame-refs.ps1")
     & $csc /out:skydive.exe @common @sources
     if ($LASTEXITCODE) { throw 'CLI build failed' }
     if ($Tests) {

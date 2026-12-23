@@ -20,7 +20,8 @@ Windows 표시 언어가 한국어이면 CLI 안내도 한국어로, 그 외에�
 | `closed` | 공식 Skydive 앱을 열거나 실제 작업 시 `--launch`를 사용합니다. |
 | `setup_required` | 본인이 ChatGPT 앱에서 초기 설정을 마칩니다. |
 | `access_denied` | 아래 승인 절차를 확인합니다. |
-| `busy`, `draft` | 실행 중인 작업과 초안을 보존하고 기다립니다. |
+| `busy`, `draft` | 실행 중인 작업과 초안을 보존합니다. 입력칸이 접혀 있고 저장된 글 표시가 있으면 `skydive open`으로 입력칸을 펼쳐 확인할 수 있습니다. |
+| `not_sent` | 글을 입력하기 전에 중지된 경우입니다. `submitted=false`를 확인하고 `status`로 원인을 확인한 뒤 이어갑니다. |
 | `result_store` | 공식 앱이 열려 있는지 확인합니다. 저장 형식이 달라졌거나 작업 저장소가 여러 개라면 앱 기록을 지우지 말고 중지합니다. |
 
 ## Windows에서 작업 세션 한 번 승인하기
@@ -107,12 +108,16 @@ skydive run --dry-run --file "C:\QA\post.txt" "브라우저의 비어 있는 초
 | `version_check` | `tested`는 기준 버전과 동일, `changed`는 버전 변경, `unknown`은 버전 확인 불가를 뜻합니다. |
 | `result_store`, `store_schema`, `store_error` | 작업 기록을 읽을 수 있는지, 저장 구조가 지원되는지, 오류 원인이 무엇인지 보여 줍니다. |
 | `ready`, `kind`, `via_session` | 현재 실제 전송 가능 여부, 그 이유, 승인 세션을 통한 접근 여부를 구분합니다. |
+| `editor_text`, `saved_label` | 입력칸과 저장된 초안 표시를 별도로 확인합니다. `absent`는 요소 없음, `empty`는 빈 문자열, `blank`는 공백이나 눈에 보이지 않는 빈칸 표시, `text`는 글이 있음, `unknown`은 값 확인 불가입니다. 별도 음성 상태가 표시되면 `voice_error`일 수 있습니다. 원문은 출력하지 않습니다. |
+| `voice_error` | 앱의 음성 시작 실패 표시를 인식한 경우입니다. 텍스트 작업을 위해 음성을 재시도하지 않습니다. |
 
 실행 중인 앱이 기준 버전과 다르면 전송 명령에서 표준 오류로 알립니다. 버전이 다르다는 이유만으로 작업을 차단하지는 않습니다. 입력창과 공식 패키지 식별, 작업 저장 구조가 맞아야 보낼 수 있습니다. 앱의 응답 형식까지 같은지는 실제 결과가 돌아와야 확인할 수 있습니다. 앱이 업데이트되는 도중 응답을 잃었다면 기존 작업부터 확인하고 중복 전송하지 마세요.
 
 앱 검사는 로컬에서 수행하며 설치본을 임의로 교체하지 않습니다. 공식 CLI가 생겼을 때는 같은 과제에서 성공률, 소요 시간, 사용 한도 소모, 응답 크기와 Windows 권한을 비교하는 것이 좋습니다. `skydive` 명령 이름과 상태, JSON 필드, 종료 코드 및 중복 전송 방지 동작을 유지하면 에이전트별 지시문을 바꾸지 않고 내부 구현을 전환할 수 있습니다.
 
 ## 화면과 권한
+
+진행 상황만 확인할 때는 `skydive frame vmconnect --capture-only`를 사용합니다. `vmconnect` 대신 `hwnd:숫자`로 특정 창을 지정할 수 있습니다. [Windows 창 캡처](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow)로 해당 창 하나를 PNG로 저장하며 앱을 실행하거나 지시를 보내지 않습니다. `frame_ready`, `submitted=false`, `path`를 확인하세요. 작업 번호는 만들지 않습니다. 기본 화면 전체인 `screen`은 이 방식에서 허용하지 않습니다. 지원되지 않는 창이나 그래픽 환경에서는 오류로 종료합니다. 캡처에 민감한 내용이 포함될 수 있으니 로그인 중에는 사용하지 마세요.
 
 Skydive가 조작 중인 PC에서 마우스와 키보드를 직접 사용하면 일부 동작이 멈추고, 입력을 멈추면 다시 조작할 수 있습니다. 확실히 중단하려면 Stop을 선택하거나 Windows에서는 Skydive 입력창 밖에서 1초 안에 Esc를 두 번 누르세요. [공식 Windows 안내](https://learn.chatgpt.com/docs/features/skydive)
 

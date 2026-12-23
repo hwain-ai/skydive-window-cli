@@ -5,10 +5,18 @@ using System.Threading;
 using System.Runtime.InteropServices;
 using UIA;
 
+// Only known refusals before SetValue can be reported as definitively unsent.
+internal sealed class NotSentException : InvalidOperationException {
+    internal NotSentException(string message) : base(message) {}
+}
+
 internal sealed class Snapshot {
     internal string State="unknown";
     internal bool ViaSession, SessionReady;
-    internal bool HasDraft, Stopped, Working, Setup, Ambiguous, HasEditor, ReadOnly, Incomplete, Blocked;
+    internal bool Stopped, Working, Setup, Ambiguous, HasEditor, ReadOnly, Incomplete, Blocked, VoiceError;
+    internal string EditorText="absent", SavedLabel="absent";
+    internal bool HasDraft {get {return EditorText=="text" || SavedLabel=="text";}}
+    internal bool CollapsedDraft {get {return State=="idle" && SavedLabel=="text" && !HasEditor && OpenButton!=null;}}
     internal IntPtr Root;
     internal IUIAutomationElement Field, OpenButton;
     internal IUIAutomationValuePattern Value;
@@ -42,11 +50,25 @@ internal sealed class Client {
     internal static bool Editor(int type,string id,string name) {
         return type==50004 && (id=="TaskText" || name=="Control computer" || name=="控制电脑" || name=="控制计算机" || name=="컴퓨터 제어");
     }
+    internal static string TextKind(string value) {
+        if(value==null)return "unknown";
+        if(value.Length==0)return "empty";
+        return value.All(c=>Char.IsWhiteSpace(c) || c=='\u200b' || c=='\ufeff') ? "blank" : "text";
+    }
+    internal static bool Empty(string value) {
+        string kind=TextKind(value);
+        return kind=="empty" || kind=="blank";
+    }
+    internal static bool VoiceMessage(string name) {
+        return name=="Couldn’t start voice" || name=="Couldn't start voice" || name=="음성을 시작할 수 없습니다";
+    }
     void Inspect(IUIAutomationElement e,IntPtr root,Snapshot s) {
         if(e.CurrentProcessId!=pid || !IsVisible(e)) return;
         string id=e.CurrentAutomationId, name=e.CurrentName??"";
         int type=e.CurrentControlType;
-        if(id=="SavedDraft" && name.Length>0) s.HasDraft=true;
+        bool voice=type!=50004 && VoiceMessage(name) && Native.Title(root)=="Skydive task";
+        if(voice)s.VoiceError=true;
+        if(id=="SavedDraft" && s.SavedLabel!="text") s.SavedLabel=voice?"voice_error":TextKind(name);
         if(id=="StopHint" || id=="StopAction" || (type==50000 &&
             (id=="Stop" || name=="Stop Skydive" || name=="停止 Skydive" || name=="Skydive 중지"))) s.Stopped=true;
         if(name=="Working" || name=="正在工作" || name=="工作中" || name=="작업 중") s.Working=true;
@@ -57,7 +79,9 @@ internal sealed class Client {
         s.HasEditor=true; s.Field=e; s.Root=root;
         s.Value=e.GetCurrentPattern(10002) as IUIAutomationValuePattern;
         s.ReadOnly=e.CurrentIsEnabled==0 || s.Value==null || s.Value.CurrentIsReadOnly!=0;
-        if (s.Value!=null && s.Value.CurrentValue!="") s.HasDraft=true;
+        string kind=TextKind(s.Value==null?null:s.Value.CurrentValue);
+        if(kind=="unknown")s.ReadOnly=true;
+        if(s.EditorText!="text")s.EditorText=kind;
     }
     internal IEnumerable<IUIAutomationElement> Nodes(IntPtr root) {
         if(Native.Pid(root)!=pid) yield break;
@@ -117,11 +141,23 @@ internal sealed class Client {
             if(current.HasDraft || current.Blocked || current.Setup || current.Stopped || current.Working ||
                current.Ambiguous || current.State=="closed")break;
             if(current.Ready && current.Field!=null && current.Value!=null &&
-               current.Value.CurrentValue=="" && (!requireFocus || Focused(current))) break;
+               Empty(current.Value.CurrentValue) && (!requireFocus || Focused(current))) break;
         } while(timer.ElapsedMilliseconds<(requireFocus?1000:3000));
         return current;
     }
-    internal void Enter(string text) {
+    void OpenText(Snapshot s) {
+        var open=s.OpenButton.GetCurrentPattern(10000) as IUIAutomationInvokePattern;
+        if(open==null) throw new InvalidOperationException(Messages.Pick("컴퓨터 제어 입력창을 열어야 합니다. 전송하지 않았습니다.","Open the Control computer field. Nothing was sent."));
+        open.Invoke();
+    }
+    // Explicit open only. A collapsed draft label is not permission to write.
+    internal void RevealDraft() {
+        var s=Read();
+        if(!s.CollapsedDraft)return;
+        OpenText(s);
+        Thread.Sleep(400);
+    }
+    Snapshot PrepareEditor() {
         var s=Read();
         if(s.Blocked) throw new InvalidOperationException(Messages.Pick("Windows가 입력창 접근을 거부해 전송하지 않았습니다.","Windows denied access to the input field. Nothing was sent."));
         if(s.Setup) throw new InvalidOperationException(Messages.Pick("Skydive 초기 설정이 필요해 전송하지 않았습니다.","Skydive setup is required. Nothing was sent."));
@@ -129,17 +165,21 @@ internal sealed class Client {
         if(s.HasDraft) throw new InvalidOperationException(Messages.Pick("기존 초안을 유지하고 전송하지 않았습니다.","Your draft was preserved. Nothing was sent."));
         if(!s.Ready) throw new InvalidOperationException(Messages.Pick("작업 중이거나 입력창이 없어 전송하지 않았습니다. 상태를 확인하세요.","Skydive is busy or the input field is unavailable. Nothing was sent. Check the status."));
         if(s.Field==null) {
-            var open=s.OpenButton.GetCurrentPattern(10000) as IUIAutomationInvokePattern;
-            if(open==null) throw new InvalidOperationException(Messages.Pick("컴퓨터 제어 입력창을 열어야 합니다. 전송하지 않았습니다.","Open the Control computer field. Nothing was sent."));
-            open.Invoke();
+            OpenText(s);
             s=WaitForEditor(false);
         }
-        if(!s.Ready || s.Field==null || s.Value==null || s.Value.CurrentValue!="")
+        if(!s.Ready || s.Field==null || s.Value==null || !Empty(s.Value.CurrentValue))
             throw new InvalidOperationException(Messages.Pick("빈 입력창이 없어 전송하지 않았습니다.","No empty input field was found. Nothing was sent."));
         s.Field.SetFocus();
         s=WaitForEditor(true);
-        if(!s.Ready || !Focused(s) || s.Value==null || s.Value.CurrentValue!="")
+        if(!s.Ready || !Focused(s) || s.Value==null || !Empty(s.Value.CurrentValue))
             throw new InvalidOperationException(Messages.Pick("입력 위치를 확인할 수 없어 전송하지 않았습니다.","Could not verify input focus. Nothing was sent."));
+        return s;
+    }
+    internal void Enter(string text) {
+        Snapshot s;
+        try { s=PrepareEditor(); }
+        catch(InvalidOperationException ex){throw new NotSentException(ex.Message);}
         s.Value.SetValue(text);
         Thread.Sleep(200);
         s=Read();

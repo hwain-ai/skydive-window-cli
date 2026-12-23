@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 internal sealed class Options {
     internal const int TaskLimit=800;
     internal string Command, Value, Target, PlanMode, Format="text";
-    internal bool Url, Compact, Timing, DryRun, Launch, Check;
+    internal bool Url, Compact, Timing, DryRun, Launch, Check, CaptureOnly;
     internal int Timeout;
     internal bool Dispatch { get {return Command=="run" || Command=="send" || Command=="frame";} }
     internal bool Task { get {return Dispatch || Command=="prepare";} }
@@ -46,6 +46,7 @@ internal sealed class Options {
             switch(a) {
                 case "--json": break; // Every command already returns JSON.
                 case "--compact":o.Compact=true;break;
+                case "--capture-only":o.CaptureOnly=true;break;
                 case "--timing":o.Timing=true;break;
                 case "--dry-run":o.DryRun=true;break;
                 case "--launch":o.Launch=true;break;
@@ -67,6 +68,14 @@ internal sealed class Options {
         }
         Require(o.Task || !(o.Url || seen.Contains("--format") || stdin || o.DryRun || payload!=null || plan!=null),Messages.Pick("작업 명령에만 사용할 수 있는 옵션입니다.","This option requires a task command."));
         Require(plan==null || payload==null,Messages.Pick("복사할 원문은 --file, 실행할 절차는 --plan 중 하나만 지정하세요.","Choose either --file for copied text or --plan for a procedure."));
+        if(o.CaptureOnly) {
+            Require(o.Command=="frame" && words.Count==1 && WindowFrame.ValidTarget(words[0]) && words[0]!="screen" &&
+                !o.Launch && o.Timeout==0 && !stdin && !o.Url && !seen.Contains("--format") && plan==null && payload==null,
+                Messages.Pick("frame --capture-only에는 창 하나만 지정하세요. 작업 지시나 전체 화면은 사용할 수 없습니다.",
+                    "For frame --capture-only specify one window without a task or full-screen target."));
+            o.Target=words[0];
+            return o;
+        }
         Require(!o.Launch || o.Dispatch && !o.DryRun,Messages.Pick("--launch는 실제 run, send, frame에만 사용합니다.","--launch requires a live run, send, or frame command."));
         Require(o.Timeout==0 || (o.Dispatch || o.Command=="wait") && !o.DryRun,Messages.Pick("--timeout은 run, send, wait, frame에만 사용합니다.","Use --timeout only with run, send, wait, or frame."));
         if(o.Timeout==0)o.Timeout=o.Command=="send"?8:90;

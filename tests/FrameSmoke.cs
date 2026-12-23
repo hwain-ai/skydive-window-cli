@@ -41,17 +41,21 @@ internal sealed class FrameSmoke : Form {
                 if (!form.Visible || Native.Pid(handle) != Process.GetCurrentProcess().Id)
                     throw new InvalidOperationException("The test window is not owned by this process.");
                 string target = "hwnd:" + handle.ToInt64().ToString(CultureInfo.InvariantCulture);
-                string captured = WindowFrame.Capture(target, TestId);
-                if (Path.GetDirectoryName(captured) != Ticket.Root ||
-                    !Path.GetFileName(captured).StartsWith(TestId + "-", StringComparison.Ordinal) ||
-                    Path.GetExtension(captured) != ".png")
-                    throw new IOException("Unexpected image path.");
-                path = captured;
-                using (var png = new Bitmap(path)) {
-                    if (png.RawFormat.Guid != ImageFormat.Png.Guid || png.Size != form.ClientSize ||
-                        png.GetPixel(png.Width / 4, png.Height / 2).ToArgb() != Color.CornflowerBlue.ToArgb() ||
-                        png.GetPixel(3 * png.Width / 4, png.Height / 2).ToArgb() != Color.DarkOrange.ToArgb())
-                        throw new InvalidDataException("PNG type, dimensions or test colors did not match.");
+                foreach(bool direct in new[]{false,true}) {
+                    string captured = direct ? WindowFrame.CaptureOnly(target) : WindowFrame.Capture(target, TestId);
+                    if (Path.GetDirectoryName(captured) != Ticket.Root ||
+                        !Path.GetFileName(captured).StartsWith((direct ? "window" : TestId) + "-", StringComparison.Ordinal) ||
+                        Path.GetExtension(captured) != ".png")
+                        throw new IOException("Unexpected image path.");
+                    path = captured;
+                    using (var png = new Bitmap(path)) {
+                        if (png.RawFormat.Guid != ImageFormat.Png.Guid || png.Size != form.ClientSize ||
+                            png.GetPixel(png.Width / 4, png.Height / 2).ToArgb() != Color.CornflowerBlue.ToArgb() ||
+                            png.GetPixel(3 * png.Width / 4, png.Height / 2).ToArgb() != Color.DarkOrange.ToArgb())
+                            throw new InvalidDataException("PNG type, dimensions or test colors did not match.");
+                    }
+                    File.Delete(path);
+                    path=null;
                 }
             }
         } finally {
@@ -60,12 +64,12 @@ internal sealed class FrameSmoke : Form {
         }
     }
 
-    [STAThread]
+    [MTAThread]
     static int Main() {
         try {
             Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
             CheckFrame();
-            Console.WriteLine("PASS: own test window -> PrintWindow -> 240x160 PNG, both colors verified, temporary image removed.");
+            Console.WriteLine("PASS: PrintWindow and Windows.Graphics.Capture verified using two-color test window. PNGs removed.");
             return 0;
         } catch (Exception ex) {
             Console.Error.WriteLine(ex.Message);

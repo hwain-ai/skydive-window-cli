@@ -38,11 +38,12 @@ Pass the task as a literal argument. Use one line without surrounding whitespace
 
 - Read plain text or a single `--url` from `text`. Read `--format json` (object or array) and `--format lines` (string array) from `data`. `--compact` omits redundant fields.
 - For long tasks, add `--timeout 180` and allow longer in the calling shell. Alternatively, issue `skydive send --launch "task"` once. Save its ID. Use `skydive wait ID --compact` to wait or `skydive result ID --compact` to check now.
-- Only with capture permission, use `skydive frame chrome "task"` for a **new** task. Never repeat work to get an image. Inspect the local PNG at `path` only for `frame_ready`. Stop if the window is ambiguous. Use `screen` only for an explicit full-screen request.
+- With capture permission, use `skydive frame vmconnect --capture-only` for a one-off progress check. It saves just that window locally without sending a task or changing focus. For a **new** task and a final picture use `skydive frame chrome "task"`. Never repeat work to get an image. Inspect the PNG at `path` only for `frame_ready`. Stop if the window is ambiguous. Use `screen` only for an explicit full-screen request with a new task.
 
 ## Verify and recover · 결과 확인
 
 - Accept an answer only for `state=result`. In full output also require `request_matched=true`. Validate fields and distinguish observed results from assumptions.
+- For `not_sent` and `submitted=false`, check `skydive status` and address the cause before proceeding. Distinguish actual text (`editor_text=text`) from a collapsed label (`saved_label=text`). Never clear drafts. If only a saved label is present, use `skydive open` once to reveal it without submitting. Never click voice retry for a text task.
 - `state=submitted` means receipt only. If `submitted` is true or null, output is missing or invalid, or waiting expires, work may continue. Check the original ID. Never resend automatically, even if the screen looks unchanged.
 - `skydive --check --compact` checks readiness without opening apps or sending work. Look for `ready=true`. For `closed`, use `skydive open` or `--launch` when authorized. For `busy`, wait and recheck status only. Preserve drafts. Report access, sign-in or setup blockers.
 - For practice use `skydive run --dry-run "task"`. Never run a live demo or capture for installation checks. If the user chooses manual submission, use `skydive prepare "task"`, have them submit the complete `request` once, then query its ID.

@@ -93,6 +93,15 @@ internal static class WindowFrame {
 
     internal static string Capture(string target, string id) {
         if (!ValidTarget(target) || !Ticket.ValidId(id)) throw new ArgumentException(Messages.Pick("캡처 대상 또는 작업 번호가 올바르지 않습니다.","Invalid capture target or task ID."));
+        return CaptureCore(target,id,false);
+    }
+
+    internal static string CaptureOnly(string target) {
+        if (!ValidTarget(target) || target=="screen") throw new ArgumentException(Messages.Pick("창 하나를 지정하세요.","Specify one window."));
+        return CaptureCore(target,"window",true);
+    }
+
+    static string CaptureCore(string target, string id, bool graphicsCapture) {
         if (!Native.HasDesktop()) throw new IOException(Messages.Pick("잠금이 해제된 데스크톱이 필요합니다.","Unlock the desktop first."));
         bool screen = target == "screen";
         IntPtr handle = screen ? IntPtr.Zero : Resolve(target);
@@ -100,8 +109,8 @@ internal static class WindowFrame {
         Rectangle bounds = screen ? Screen.PrimaryScreen.Bounds : WindowBounds(handle, pid);
         if (bounds.Width < 1 || bounds.Height < 1 || (long)bounds.Width * bounds.Height > 40000000)
             throw new IOException(Messages.Pick("캡처 대상 크기가 지원 범위를 벗어났습니다.","Unsupported capture size."));
-        using (var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb)) {
-            using (var g = Graphics.FromImage(image)) {
+        using (var image = graphicsCapture ? GraphicsFrame.Capture(handle) : new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb)) {
+            if (!graphicsCapture) using (var g = Graphics.FromImage(image)) {
                 if (screen) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
                 else RenderWindow(g, handle);
             }

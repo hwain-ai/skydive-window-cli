@@ -108,30 +108,40 @@ internal static class Session {
         if(operation=="ping")return "online";
         if(operation=="stop")return "stopping";
         bool send=operation.StartsWith("enter ",StringComparison.Ordinal);
-        if(operation!="probe" && !(send && ValidRequest(operation.Substring(6))))return "error "+Messages.Pick("지원하지 않는 요청입니다.","Unsupported request.");
+        if(operation!="probe" && operation!="reveal" && !(send && ValidRequest(operation.Substring(6))))return "error "+Messages.Pick("지원하지 않는 요청입니다.","Unsupported request.");
         int pid=Native.ClientPid();
         if(pid==0)return "closed";
         if(!Native.HasDesktop() || Native.UIAccess(pid)!=true)return "access_denied";
         var client=new Client(pid);
         if(send) {
-            client.Enter(operation.Substring(6));
+            try { client.Enter(operation.Substring(6)); }
+            catch(NotSentException ex){return "unsent "+ex.Message;}
             return "sent";
         }
-        var s=client.Read();
-        if(s.HasDraft)return "draft";
-        if(s.Ready)return s.HasEditor?"editor":"ready";
-        return s.State=="idle"?"unknown":s.State;
+        if(operation=="reveal")client.RevealDraft();
+        return Describe(client.Read());
+    }
+    // Return classifications only. Never send editor or label contents over the pipe.
+    internal static string Describe(Snapshot s) {
+        string state=s.Ready ? (s.HasEditor?"editor":"ready") : s.State=="idle" && !s.HasDraft?"unknown":s.State;
+        return String.Join("|",state,s.EditorText,s.SavedLabel,s.VoiceError?"voice_error":"none");
     }
     internal static Snapshot Probe() {
-        string state=Exchange("probe");
-        if(state==null)return null;
+        string reply=Exchange("probe");
+        if(reply==null)return null;
+        if(reply=="closed" || reply=="access_denied")return new Snapshot {State=reply,ViaSession=true,Blocked=reply=="access_denied"};
+        var parts=reply.Split('|');
+        if(parts.Length!=4)throw new IOException(Messages.Pick("세션 상태를 확인할 수 없습니다.","Unexpected session status."));
+        string state=parts[0];
         bool ready=state=="editor" || state=="ready";
-        return new Snapshot {State=ready || state=="draft"?"idle":state,ViaSession=true,
-            SessionReady=ready,HasDraft=state=="draft",HasEditor=state=="editor",Stopped=state=="active",
+        return new Snapshot {State=ready?"idle":state,ViaSession=true,EditorText=parts[1],SavedLabel=parts[2],
+            VoiceError=parts[3]=="voice_error",SessionReady=ready,HasEditor=parts[1]!="absent",Stopped=state=="active",
             Working=state=="working",Setup=state=="setup_required",Blocked=state=="access_denied"};
     }
     internal static void Enter(string text) {
-        if(!ValidRequest(text) || Exchange("enter "+text,1500)!="sent")
+        string reply=ValidRequest(text)?Exchange("enter "+text,1500):null;
+        if(reply!=null && reply.StartsWith("unsent ",StringComparison.Ordinal))throw new NotSentException(reply.Substring(7));
+        if(reply!="sent")
             throw new IOException(Messages.Pick("세션에서 전송을 확인하지 못했습니다. 재전송 전 작업 번호를 확인하세요.","Could not confirm submission. Check the task ID before resending."));
     }
     internal static void Serve(Func<string,string> handler,Func<bool> active) {

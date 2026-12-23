@@ -118,6 +118,8 @@ You can also run `skydive session stop`. Stop ongoing tasks and voice listening 
 
 You can take over with the mouse and keyboard. You share the desktop with Skydive, so your input can pause or interfere with its work. The `frame` command saves an image of the requested window after a task. It does not create a separate desktop.
 
+To check progress, `skydive frame vmconnect --capture-only` saves just the VMConnect window as a local PNG without sending another task or moving the pointer or keyboard focus. Windows may briefly highlight the captured window.
+
 ### Keep working on your own desktop
 
 For longer jobs or overlapping input, see [using a Hyper-V virtual machine](docs/vm.en.md). Run Skydive, the agent and the target apps **inside the guest** to separate inputs. Use physical hardware when testing real GPU performance, USB devices or a session available only on the host.

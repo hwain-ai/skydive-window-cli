@@ -39,6 +39,12 @@ internal static class AgentTests {
         Check(Args("run","--timeout","150","x").Timeout==150,"timeout");
         Check(Args("run","--dry-run","x").DryRun,"preview");
         Check(Args("frame","chrome","--format","lines","x").Target=="chrome","window");
+        Check(Args("frame","vmconnect","--capture-only").CaptureOnly,"window without a submission");
+        Check(Args("frame","--capture-only","--dry-run","hwnd:1234").Target=="hwnd:1234","capture preview");
+        Bad("frame","--capture-only","screen");Bad("frame","--capture-only");
+        Bad("frame","chrome","x","--capture-only");Bad("run","--capture-only","chrome");
+        foreach(var x in new[]{"--launch","--stdin","--url"})Bad("frame","chrome","--capture-only",x);
+        foreach(var x in new[]{"--file","--plan","--timeout","--format"})Bad("frame","chrome","--capture-only",x,x=="--timeout"?"120":"text");
         var opt=Options.Parse(new[]{"send","--format","json","--compact","--stdin"},new StringReader("첫 줄\r\n두번째\t줄\n"));
         Check(opt.Compact && opt.Format=="json" && opt.Value=="첫 줄 두번째 줄","stdin");
         Check(Options.Parse(new[]{"run","-"},new StringReader("한글")).Value=="한글","dash stdin");
@@ -109,6 +115,20 @@ internal static class AgentTests {
         }
     }
     static void TestSession() {
+        foreach(string value in new[]{""," ","\r\n\t","\u200B","\uFEFF","\u200B \u200B"})
+            Check(Client.Empty(value) && !new Snapshot {EditorText=Client.TextKind(value)}.HasDraft,"blank composer");
+        Check(!Client.Empty(null) && !Client.Empty(" x ") && !Client.Empty("\u200B가"),"require readable empty value");
+        Check(new Snapshot {SavedLabel=Client.TextKind("saved"),EditorText="empty"}.HasDraft,"protect saved text");
+        Check(new Snapshot {EditorText="text",SavedLabel="blank"}.HasDraft,"protect editor contents");
+        Check(Client.VoiceMessage("Couldn’t start voice") && !Client.VoiceMessage("draft"),"voice warning");
+        Check(Session.Describe(new Snapshot {State="idle",SessionReady=true,HasEditor=true,EditorText="blank",SavedLabel="empty",VoiceError=true})
+            =="editor|blank|empty|voice_error","diagnostics contain classifications only");
+        var collapsed=new Snapshot {State="idle",SessionReady=true,SavedLabel=Client.TextKind(" "),VoiceError=true};
+        Check(collapsed.Ready && Session.Describe(collapsed)=="ready|absent|blank|voice_error",
+            "a blank saved label and a separate voice warning do not block text tasks");
+        collapsed.SavedLabel=Client.TextKind("내 초안");
+        Check(!collapsed.Ready && collapsed.HasDraft && !Session.Describe(collapsed).Contains("내 초안"),
+            "preserve real text without returning it");
         Check(Args("session","start").Value=="start" && Args("session","status").Value=="status","session commands");
         Bad("session","restart");Bad("session","start","extra");
         string prompt=Ticket.Request("첫 질문",false,"json","FEDCBA9876543210");
@@ -119,7 +139,8 @@ internal static class AgentTests {
         var timer=System.Diagnostics.Stopwatch.StartNew();
         var fixture=System.Threading.Tasks.Task.Run(()=>Session.Serve(message=>{
             if(message=="ping")return "online";
-            if(message=="probe")return "editor";
+            if(message=="probe")return "editor|empty|absent|none";
+            if(message=="enter "+Ticket.Request("blocked",false,"text","1111222233334444"))return "unsent rejected";
             if(message=="stop")return "stopping";
             if(message!="enter "+prompt)throw new IOException("bad fixture payload");
             deliveries++;
@@ -129,6 +150,8 @@ internal static class AgentTests {
             Check(Session.Exchange("ping",3000)=="online","test session available");
             var probe=Session.Probe();
             Check(probe!=null && probe.Ready && probe.ViaSession && probe.HasEditor,"probe");
+            try {Session.Enter(Ticket.Request("blocked",false,"text","1111222233334444"));throw new Exception("missing refusal");}
+            catch(NotSentException ex){Check(ex.Message=="rejected","confirmed pre-entry refusal");}
             Session.Enter(prompt);Session.Enter(prompt);
             Check(Session.Exchange("stop")=="stopping","stop");
             Check(fixture.Wait(3000) && deliveries==2,"one test session, two sends");

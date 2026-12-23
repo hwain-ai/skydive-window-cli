@@ -116,6 +116,10 @@ Compatibility checks run locally and leave the installed app in place. If an off
 
 ## Screen control and permissions
 
+For a progress check, run `skydive frame vmconnect --capture-only`. You can substitute `hwnd:NUMBER` to identify a single window. [Windows graphics capture](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) saves that window as a local PNG without launching Skydive or submitting a task. Expect `frame_ready`, `submitted=false` and `path` with no ticket. This mode rejects `screen` and reports an error for unsupported windows or graphics devices. Avoid capturing sign-in screens and sensitive data.
+
+If a request stops before text entry with `not_sent` and `submitted=false`, check `skydive status` first. `editor_text` describes the input field and `saved_label` describes the saved draft indicator. Each can be `absent`, `empty`, `blank` (whitespace or a zero-width space or BOM), `text` or `unknown`. A separate voice warning can also produce `saved_label=voice_error`. No text is returned. Use `skydive open` to reveal a collapsed draft without sending it. Preserve text. The `voice_error` flag identifies a recognized voice startup message. There is no need to retry voice for text tasks.
+
 Moving the mouse or typing can pause some Skydive actions. When you stop, Skydive may resume. To end the task, select **Stop**. On Windows, you can also press Esc twice within one second while focus is outside the Skydive input box. See the [official Windows instructions](https://learn.chatgpt.com/docs/features/skydive).
 
 `frame` saves one image of the requested window after submitting a task. It does not create a separate mouse pointer or virtual desktop. If the CLI cannot select the requested window, it leaves the rest of the screen uncaptured. To avoid sharing your pointer, run Skydive and the target app on a separate PC.

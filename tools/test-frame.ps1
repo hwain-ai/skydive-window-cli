@@ -3,10 +3,11 @@ param([switch]$CompileOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$sources = foreach ($name in 'Messages','Native','TaskStore','Ticket','ReplyFormat','WindowFrame') {
+$sources = foreach ($name in 'Messages','Native','TaskStore','Ticket','ReplyFormat','WindowFrame','GraphicsFrame') {
     Join-Path $root "windows\$name.cs"
 }
 $refs = @('/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll')
+$refs+=@(& "$PSScriptRoot\frame-refs.ps1")
 $stage = Join-Path $root ("build\frame-smoke-" + [Guid]::NewGuid().ToString('N'))
 $exe = Join-Path $stage 'FrameSmoke.exe'
 [IO.Directory]::CreateDirectory($stage) | Out-Null
