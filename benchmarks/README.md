@@ -30,6 +30,29 @@ Playwright는 미리 작성한 코드가 직접 버튼을 찾아 클릭합니다
 4. In the same user session, use the project build of the CLI. Open Skydive, confirm readiness, and approve `.\build\skydive.exe session start` if needed. Only after approving **three real tasks** run `python benchmarks/lab.py skydive --live`. If a reply is missing, recover by ID and check the page before any further action. No automatic replay is permitted.
 5. With Node.js and `tiktoken@1.0.20` available, run `node benchmarks/score.cjs`. The score script emits per-trial text counts and timing. The published CSV adds the manually recorded `in_task_interventions` column. Keep raw local records out of Git. The published CSV contains no real ticket IDs.
 
+## Hyper-V
+
+[Six guest trials / VM 측정 6건](vm-results.csv)
+
+같은 Windows 11 Pro 가상 머신에서 Maple, Cedar, Birch 순으로 검사했습니다. 본체에서 SkyVM으로 직접 조작한 3건과, SkyVM으로 VM의 터미널을 열어 그 안의 Skydive CLI에 맡긴 3건입니다. 상품과 확인을 정확히 한 번씩 누르고 화면에 나온 여섯 자리 번호를 맞혀야 통과했습니다. VM 준비, 화면 위치 확인, 스크립트 작성, 앱 첫 설정과 Windows 승인 시간은 제외했습니다. 직접 조작은 화면 위치에 맞춘 코드와 OCR(이미지에서 글자를 읽는 기능)을 썼습니다. 클릭 위치가 달라지면 코드를 수정해야 할 수 있습니다.
+
+The Windows 11 Pro guest used 4 virtual CPUs, 8 GB RAM, a 1024×768 console, Chrome 159.0.8154.113 in guest mode, Skydive CLI 0.5.2 and OpenAI.Codex 26.1218.6710.0. SkyVM 0.1.0 ran on the physical host. This is a separate sample from the host trials. No Playwright or Computer Use comparison was repeated inside the VM.
+
+For both paths use a fresh load of [lab.html](lab.html) per case. In a temporary copy, append the script below. This replaces the original Playwright setup and exposes the recorded click order only after confirmation. Compare the returned number against the visible receipt separately.
+
+```html
+<script>
+window.serial = 100000 + Math.floor(Math.random() * 900000);
+confirmButton.addEventListener("click", () => {
+  document.getElementById("summary").textContent = events.join(" / ");
+});
+</script>
+```
+
+1. **Direct**. A prewritten host script compared sampled pixels against the approved guest screen before acting. The input coordinates were (360,364), (188,364) and (528,364) for the three products in trial order, then (169,454) for Confirm. Never use these on an unverified window. Each trial timed three `skyvm frame` calls, two `click` calls, the screen checks, a 100 ms wait after each click and Windows English OCR on the receipt. The timer stopped before checking the click trace. One preparatory check stopped before any click when Chrome's translation popup changed the toolbar. The reference was taken again after dismissing it.
+2. **Skydive in VM**. The guest PowerShell timer surrounded one `skydive run --compact --timing --timeout 65` with the original `lab.py` task per case. This includes CLI process startup and the app response. It excludes focusing Chrome, sending the test command over SkyVM and reading back the terminal. The CSV also records the CLI's internal cumulative timing marks in milliseconds.
+3. **Counting**. Both rows use the same 28-token reference task. Direct results count the OCR text including the word Receipt. Skydive results count compact JSON. The three guest images per direct trial were processed by local code. Neither images nor SkyVM control traffic, code generation, model internals, startup or billing appear in these text counts. Nobody intervened during the six measured tasks. No overall cost or success-rate prediction follows from this small sample.
+
 ### Separate, one-off Skydive checks / 별도 단건 실험
 
 Each command `python benchmarks/extra.py MODE --live` consumes **one** real task. Use only in a controlled desktop session. The three cases below are excluded from the comparison above.

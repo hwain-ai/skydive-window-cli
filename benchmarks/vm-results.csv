@@ -1,0 +1,7 @@
+driver,case,target,passed,elapsed_ms,prompt_tokens,result_text_tokens,total_text_tokens,in_task_interventions,prepared_ms,entered_ms,matched_ms,cli_elapsed_ms
+skyvm,1,Maple,1,3405,28,4,32,0,,,,
+skyvm,2,Cedar,1,3435,28,4,32,0,,,,
+skyvm,3,Birch,1,3321,28,4,32,0,,,,
+skydive-in-vm,1,Maple,1,5308,28,17,45,0,1356,2136,3077,5196
+skydive-in-vm,2,Cedar,1,5048,28,17,45,0,1089,1686,3073,4943
+skydive-in-vm,3,Birch,1,5046,28,17,45,0,1053,1646,2812,4939

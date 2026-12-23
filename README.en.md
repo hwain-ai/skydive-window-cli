@@ -42,6 +42,17 @@ On the same local Chrome test page, each driver selected a requested product, cl
 
 Token counts cover the common instruction and the text each tool returned to the agent, using the same tokenizer. **Total model tokens, including internal processing and visual inputs, and actual charges were not available.** [Methods and reproduction](benchmarks/README.md) · [Individual trials](benchmarks/results.csv)
 
+### Do I need Skydive inside the VM?
+
+**For this fixed layout, `skyvm` alone was sufficient.** We repeated the same three cases in one virtual machine.
+
+| VM method | Passed | Median time | Human interventions during the task |
+|---|---:|---:|---:|
+| Host-side `skyvm` with fixed coordinates and optical character recognition | 3/3 | 3.405 s | 0 |
+| One natural-language request per case to Skydive CLI inside the guest | 3/3 | 5.048 s | 0 |
+
+Direct control required code tailored to the page. When layouts change, you can delegate the intermediate steps to Skydive. Both times exclude setup and approval. The earlier Playwright run used the physical host. [VM methodology and limitations](benchmarks/README.md#hyper-v) · [Per-case results](benchmarks/vm-results.csv)
+
 ### Which tool fits?
 
 - **Playwright** works well for repeated browser checks with different inputs, precise element assertions and network inspection.
