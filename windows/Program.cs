@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 internal static class Program {
-    const string Version="0.4.0";
+    const string Version="0.4.1";
     const string Source="skydive_task_title";
     static readonly Stopwatch clock=Stopwatch.StartNew();
     static Options options;
@@ -32,6 +32,7 @@ internal static class Program {
 
     sealed class Readiness {
         internal int Pid;
+        internal string AppVersion;
         internal bool? Access;
         internal bool Store, Desktop;
         internal string StoreError;
@@ -69,6 +70,7 @@ internal static class Program {
         db=null;
         var r=new Readiness();
         r.Pid=Native.ClientPid();
+        r.AppVersion=Native.AppVersion(r.Pid);
         r.Desktop=Native.HasDesktop();
         if(r.Pid==0) r.UI=new Snapshot { State="closed" };
         else {
@@ -96,9 +98,13 @@ internal static class Program {
     static int Status(Readiness r) {
         bool required=options.Check || options.Command=="open";
         int code=required && !r.Ready ? 1 : 0;
-        if(options.Compact) return Print(new {ready=r.Ready,kind=r.Reason,hint=r.Hint},code);
+        var versionState=Native.VersionState(r.AppVersion);
+        if(options.Compact) return Print(new {ready=r.Ready,kind=r.Reason,hint=r.Hint,
+            app_version=r.AppVersion,version_check=versionState},code);
         return Print(new {ok=r.Ready,ready=r.Ready,state=r.UI.State,kind=r.Reason,composer=r.UI.HasEditor,
             ui_access=r.Access,desktop=r.Desktop,draft=r.UI.HasDraft,result_store=r.Store,source=Source,
+            app_version=r.AppVersion,version_check=versionState,tested_app_version=Native.TestedAppVersion,
+            store_schema=r.Store?(int?)TaskStore.SupportedSchema:null,store_error=r.StoreError,
             via_session=r.UI.ViaSession,submitted=false,retryable=r.Reason=="busy",hint=r.Hint,version=Version},code);
     }
 
@@ -191,6 +197,10 @@ internal static class Program {
             if(o.Command=="status" || o.Command=="open") {
                 if(db!=null)db.HighWater();
                 return Status(ready);
+            }
+            if(o.Dispatch && ready.AppVersion!=Native.TestedAppVersion) {
+                Console.Error.WriteLine("Skydive 앱 버전 확인 필요 ("+(ready.AppVersion??"unknown")+
+                    "). 검증 기준 "+Native.TestedAppVersion+". skydive status에서 호환성을 확인하세요.");
             }
             if(o.Dispatch && !ready.Ready)return Fail(ready.Hint,ready.Reason,ready.Reason=="busy");
             Ticket.EnsureRoot();

@@ -11,6 +11,7 @@ using System.Web.Script.Serialization;
 // Only open the installed application's task store in SQLITE_OPEN_READONLY.
 // No permissions, schema, history, or account data are modified.
 internal sealed class TaskStore : IDisposable {
+    internal const int SupportedSchema=4;
     const string Lib="winsqlite3.dll";
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open_v2(byte[] file,out IntPtr db,int flags,IntPtr vfs);
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_db_readonly(IntPtr db,string name);
@@ -48,9 +49,9 @@ internal sealed class TaskStore : IDisposable {
             Check(sqlite3_busy_timeout(db,800));
             Execute("PRAGMA query_only=ON");
             Execute("PRAGMA trusted_schema=OFF");
-            if(Scalar("PRAGMA user_version")!=4 ||
+            if(Scalar("PRAGMA user_version")!=SupportedSchema ||
                Scalar("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='tasks'")!=1)
-                throw new IOException("지원하지 않는 작업 저장 형식입니다. 구조 버전 4가 필요합니다.");
+                throw new IOException("지원하지 않는 작업 저장 형식입니다. 구조 버전 "+SupportedSchema+"가 필요합니다.");
             // Refuse unexpected layouts before any dispatch.
             if(Scalar("SELECT count(*) FROM pragma_table_info('tasks') WHERE (name='id' AND type='INTEGER' AND pk=1) OR (name='record' AND type='BLOB')")!=2)
                 throw new IOException("작업 기록의 필드가 예상과 다릅니다.");
@@ -77,7 +78,7 @@ internal sealed class TaskStore : IDisposable {
         } finally { sqlite3_finalize(s); }
     }
     internal List<TaskRow> Read(Ticket ticket) {
-        if(ticket.Profile!=Profile || Scalar("PRAGMA user_version")!=4 || ticket.Before>HighWater()) throw new IOException("작업 저장소가 바뀌었거나 이전 상태로 돌아갔습니다.");
+        if(ticket.Profile!=Profile || Scalar("PRAGMA user_version")!=SupportedSchema || ticket.Before>HighWater()) throw new IOException("작업 저장소가 바뀌었거나 이전 상태로 돌아갔습니다.");
         var list=new List<TaskRow>();
         // Only decode records containing this ticket's random marker.
         var s=Prepare("SELECT id,record FROM tasks WHERE id>?1 AND instr(CAST(record AS TEXT),?2)>0 ORDER BY id LIMIT 257");

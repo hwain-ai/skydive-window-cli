@@ -6,6 +6,52 @@ using System.Runtime.InteropServices;
 
 internal static class Native {
     internal const string Package = "OpenAI.Codex_2p2nqsd0c76g0";
+    // The Windows package, not the separate agent executable, supplies Skydive.
+    internal const string TestedAppVersion = "26.1218.5643.0";
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int GetPackageFullName(IntPtr process,ref uint count,StringBuilder fullName);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int GetPackagesByPackageFamily(string family,ref uint count,[Out] IntPtr[] names,
+        ref uint chars,IntPtr storage);
+    internal static string ParseVersion(string fullName) {
+        if(String.IsNullOrEmpty(fullName))return null;
+        var fields=fullName.Split('_');
+        Version version;
+        if(fields.Length!=5 || fields[0]+"_"+fields[4]!=Package || fields[3]!="" ||
+           !Version.TryParse(fields[1],out version) || version.Revision<0)return null;
+        return version.ToString();
+    }
+    internal static string VersionState(string version) {
+        return version==null?"unknown":version==TestedAppVersion?"tested":"changed";
+    }
+    internal static string AppVersion(int pid) {
+        if(pid>0) {
+            IntPtr handle=OpenProcess(0x1000,false,pid);
+            if(handle==IntPtr.Zero)return null;
+            try {
+                var name=new StringBuilder(512);
+                uint size=(uint)name.Capacity;
+                return GetPackageFullName(handle,ref size,name)==0?ParseVersion(name.ToString()):null;
+            } finally {CloseHandle(handle);}
+        }
+        // App closed: only inspect packages registered to this user. Never launch the app.
+        uint count=0,chars=0;
+        if(GetPackagesByPackageFamily(Package,ref count,null,ref chars,IntPtr.Zero)!=122 ||
+            count==0 || count>256 || chars==0 || chars>65536)return null;
+        var pointers=new IntPtr[count];
+        var storage=Marshal.AllocHGlobal(checked((int)chars*2));
+        try {
+            if(GetPackagesByPackageFamily(Package,ref count,pointers,ref chars,storage)!=0)return null;
+            string found=null;
+            for(int i=0;i<count;i++) {
+                var version=ParseVersion(Marshal.PtrToStringUni(pointers[i]));
+                if(version==null)continue;
+                if(found!=null && version!=found)return null;
+                found=version;
+            }
+            return found;
+        } finally {Marshal.FreeHGlobal(storage);}
+    }
     [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface ActivationManager {
         void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id,

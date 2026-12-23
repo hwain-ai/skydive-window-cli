@@ -25,6 +25,12 @@ internal static class AgentTests {
         return new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(output.ToString());
     }
     static void TestArgs() {
+        var package="OpenAI.Codex_"+Native.TestedAppVersion+"_x64__2p2nqsd0c76g0";
+        Check(Native.VersionState(Native.ParseVersion(package))=="tested","known app version");
+        Check(Native.VersionState(Native.ParseVersion(package.Replace(Native.TestedAppVersion,"99.1.2.3")))=="changed","new app version");
+        Check(Native.VersionState(Native.ParseVersion(null))=="unknown","no app");
+        Check(Native.ParseVersion(package.Replace("x64__","x64_ko_"))==null,"skip language resources");
+        Check(Native.ParseVersion(package.Replace("Codex","Wrong"))==null && Native.ParseVersion("bad")==null,"reject unrelated package");
         Check(Args("run","-").Value=="-","literal");
         Check(Args("run","--","--text").Value=="--text","dash task");
         Check(Args("run","--url","주소").Url,"url");

@@ -38,6 +38,14 @@ internal static class Tests {
                 var record=ticket.Match(store.Read(ticket));
                 string answer;
                 Check(record!=null && ticket.Decode(record,out answer)=="result" && answer==url,"read-only WAL match");
+                Sql(writer,"PRAGMA user_version=5");
+                bool refused=false;
+                try { store.Read(ticket); } catch(IOException) { refused=true; }
+                Check(refused,"refuse database migration mid-request");
+                refused=false;
+                try { using(var unsupported=new TaskStore(path)) {unsupported.HighWater();} }
+                catch(IOException) { refused=true; }
+                Check(refused,"refuse incompatible schema before submission");
             }
         } finally {
             sqlite3_close(writer);
