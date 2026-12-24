@@ -4,6 +4,8 @@
 
 ## 설치 확인과 문제 해결
 
+설치한 실행 파일을 유지하고 Skydive·SkyVM 스킬만 갱신하려면 저장소 최상위 폴더에서 `.\install.ps1 -UpdateSkills`를 실행하세요. 바뀐 파일은 같은 폴더에 `.bak`로 백업합니다. SkyVM만 갱신하려면 `-VmOnly`를 추가하세요. 새 대화에서 적용됩니다. [Windows 웹 검사 실측과 도구 선택](../benchmarks/windows-qa.md)
+
 새 PowerShell에서 다음 명령으로 설치한 파일과 에이전트가 사용할 파일이 같은지 확인할 수 있습니다.
 
 ```powershell

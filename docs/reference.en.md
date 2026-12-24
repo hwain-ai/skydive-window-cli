@@ -4,6 +4,8 @@ Your agent sends a task from a terminal. The official Skydive app operates the b
 
 ## Check your installation and troubleshoot
 
+To refresh only the Skydive and SkyVM skills, run `.\install.ps1 -UpdateSkills` from the repository root. Each changed file is backed up beside the original with a `.bak` suffix. Add `-VmOnly` for SkyVM alone. Start a new conversation to load the changes. [Windows browser test results and tool selection](../benchmarks/windows-qa.md)
+
 Open a new PowerShell terminal and check that your agent will run the copy you installed.
 
 ```powershell

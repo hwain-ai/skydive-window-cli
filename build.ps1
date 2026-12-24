@@ -36,6 +36,8 @@ try {
         & .\agent.exe
         if ($LASTEXITCODE) { throw 'Agent tests failed' }
         & "$PSScriptRoot\tests\LanguageTests.ps1" -Executable "$stage\skydive.exe"
+        & pwsh -NoProfile -NonInteractive -File "$PSScriptRoot\tests\SkillInstallTests.ps1"
+        if ($LASTEXITCODE) { throw 'Skill installation tests failed' }
         & "$PSScriptRoot\tests\VmViewerTests.ps1"
         & "$PSScriptRoot\tests\VmProvisionTests.ps1"
         & $csc /out:vmtests.exe /main:VmTests @vmFlags @vmSources "$PSScriptRoot\tests\VmImageTests.cs" "$PSScriptRoot\tests\VmTests.cs"
