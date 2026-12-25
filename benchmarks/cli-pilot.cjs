@@ -23,11 +23,21 @@ env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '120000';
 const ab = 'agent-browser', pw = 'playwright-cli';
 const ego = 'ego-lite';
 const egoOnly = process.argv[2] === '--ego';
+const builtin = process.argv[2] === '--builtin';
+const pair = builtin ? ['flashwright', 'playwright'] : [ab, pw];
 const drivers = {
   [ego]: [process.env.EGO_BROWSER_CLI || 'ego-browser.exe', 'nodejs', '-e'],
   [ab]: [path.join(modules, '@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe'), '--session', session],
   [pw]: [process.execPath, path.join(modules, '@playwright/cli/playwright-cli.js'), '-s=' + session, '--raw'],
 };
+
+if (builtin) {
+  env.FLASHWRIGHT_SESSION = '0';
+  for (const name of pair) {
+    const entry = path.join(modules, name, 'cli.js');
+    drivers[name] = [process.execPath, entry, 'cli', '-s=' + name + '-' + session, '--raw'];
+  }
+}
 
 async function command(driver, ...args) {
   const [exe, ...prefix] = drivers[driver];
@@ -115,11 +125,13 @@ async function run() {
       await command(ego, egoTask + 'await task.finish({ keep: [] })');
       return;
     }
-    await command(ab, 'open', 'about:blank');
-    await command(pw, 'open', 'about:blank', '--browser=chrome', '--idle-timeout=120000', '--config=' + config);
-    const agents = await Promise.all([ab, pw].map(d => command(d, 'eval', 'navigator.userAgent')));
+    for (const driver of (builtin ? [...pair].reverse() : pair)) {
+      const options = driver === ab ? [] : ['--browser=chrome', '--idle-timeout=120000', '--config=' + config];
+      await command(driver, 'open', 'about:blank', ...options);
+    }
+    const agents = await Promise.all(pair.map(d => command(d, 'eval', 'navigator.userAgent')));
     if (!agents[0].includes('HeadlessChrome/') || agents[0] !== agents[1]) throw Error('Mismatched browsers');
-    const order = [[ab, 'split'], [pw, 'split'], [ab, 'batch'], [pw, 'batch']];
+    const order = ['split', 'batch'].flatMap(mode => pair.map(driver => [driver, mode]));
     for (let i = 0; i < 6; i++) {
       const target = ['Maple', 'Cedar', 'Birch'][i % 3];
       for (const [driver, mode] of order) await trial(url, driver, mode, i + 1, target);
@@ -128,7 +140,7 @@ async function run() {
   } finally {
     server.close();
     encoder.free();
-    if (!egoOnly) await Promise.all([ab, pw].map(d => command(d, 'close')));
+    if (!egoOnly) await Promise.all(pair.map(d => command(d, 'close')));
   }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

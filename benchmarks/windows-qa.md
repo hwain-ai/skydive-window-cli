@@ -21,6 +21,22 @@ Each cell is a median of 30 trials after one warm-up per condition. Timing runs 
 
 [실험 코드 / Script](web-pilot.cjs) · [Chrome 기록 / Chrome trials](web-pilot.csv) · [ego(lite) 기록 / ego trials](ego-pilot.csv)
 
+### 움직이는 버튼은 기다리게 하면 어떨까요? · Matching the wait condition
+
+Flashwright에서 `waitForAnimations: true`를 켜고 같은 페이지로 세 가지 설정을 새로 비교했습니다. 앞 표와 측정 시점이 달라 아래 세 줄끼리 비교하는 것이 좋습니다.
+
+| 설정 / Configuration | 고정 / Fixed | 150ms 뒤 활성화 / Delayed | 180ms 이동 / Moving | 이동 중 클릭 / Early clicks | 성공 / Passed |
+|---|---:|---:|---:|---:|---:|
+| Playwright | 113 ms | 314 ms | 335 ms | 0/30 | 90/90 |
+| Flashwright | 36 ms | 188 ms | 35 ms | 30/30 | 90/90 |
+| Flashwright + `waitForAnimations` | 82 ms | 234 ms | 299 ms | 0/30 | 90/90 |
+
+이동 중 클릭을 막으니 Flashwright의 중앙값이 35ms에서 299ms로 늘었습니다. 기본 설정에서는 이동이 끝나기도 전에 버튼을 누르기 때문입니다. 같은 대기 조건에서 Playwright와의 차이는 약 36ms였습니다. 이 실험은 테스트 사이에 쿠키와 저장소를 어떻게 분리하는지는 검증하지 않습니다.
+
+This additional run changed one Flashwright option. With animation waiting enabled, the moving-button median increased from 35 to 299 ms. Both waiting configurations recorded zero clicks in motion. Compare these rows with each other, since the earlier table was collected separately. Each cell uses 30 trials.
+
+[추가 270건 / Wait comparison](animation-wait.csv)
+
 ## 2. 에이전트가 명령을 실행할 때 · CLI processes
 
 같은 고정 화면에서 상품 선택, 확인, 번호 읽기를 각각 호출하거나 한 번에 묶었습니다. 브라우저를 준비한 뒤 명령 프로세스 시작부터 종료까지 쟀습니다. 각 조합을 6회씩 실행했습니다. 출력 토큰은 에이전트가 받은 텍스트 분량입니다. 입력, 코드, 이미지, 내부 처리, 과금량은 측정하지 않았습니다.
@@ -35,6 +51,21 @@ Each timing includes the tool's process startup and output, with an existing ses
 
 [명령 비교 코드 / Script](cli-pilot.cjs) · [명령별 기록 / CLI trials](cli-pilot.csv)
 
+### 같은 방식으로 실행한 내장 CLI · Built-in CLI comparison
+
+앞 표의 Playwright CLI는 별도 패키지 `@playwright/cli`입니다. 이번에는 두 라이브러리가 제공하는 `cli.js cli` 명령을 같은 방식으로 실행했습니다. 준비한 Chrome에서 각 조건을 6회씩 번갈아 검사했습니다.
+
+| 내장 CLI / Built-in CLI | 개별 3회 / Split | 묶음 1회 / Batch | 출력 토큰 / Output tokens | 성공 / Passed |
+|---|---:|---:|---:|---:|
+| Flashwright | 2,250 ms | 767 ms | 62 → 6 | 12/12 |
+| Playwright | 4,872 ms | 1,660 ms | 62 → 6 | 12/12 |
+
+두 도구 모두 개별 명령은 클릭 두 번과 번호 읽기, 묶음 명령은 `run-code` 한 번입니다. 시간에는 명령 도구가 시작하고 끝나는 과정이 포함됩니다. 같은 형식으로 받은 출력 길이는 같았지만 Flashwright의 소요 시간은 약 54% 짧았습니다.
+
+Both packages ran their embedded CLI with Node 25.6.1 and separate headless Chrome 159 sessions. This was a separate run from the standalone Playwright CLI above. The same three operations ran as individual commands or one `run-code` call. Each condition passed all six trials. Only command output counts toward the token comparison.
+
+[내장 명령 실험 기록 / Built-in CLI trials](builtin-cli.csv)
+
 ## 재현 방법 · Reproduce
 
 Windows 11 Pro x64, Node 25.6.1, Chrome 159.0.8154.113. Playwright, Flashwright and Puppeteer used separate temporary headless Chrome profiles. [ego(lite) Windows beta](https://www.egolite.app/document/ko/docs/windows/product-introduce) 0.6.5.39 used its own Chromium 158.0.8127.89, Node 26.13.0 and a new task Space. Differences in browsers, runtime, visibility and waiting policies are included. The observations do not establish an overall winner for AI tasks.
@@ -47,8 +78,10 @@ Run in PowerShell 7 from the project root. The last two commands require an inst
 npm install --prefix build/qa-drivers --ignore-scripts --no-audit --no-fund --save-exact playwright@1.66.1 flashwright@1.64.1-flashwright.19 puppeteer-core@26.3.0 agent-browser@0.45.1 @playwright/cli@0.1.27 tiktoken@1.0.20
 node benchmarks/web-pilot.cjs playwright 30
 node benchmarks/web-pilot.cjs flashwright 30
+node benchmarks/web-pilot.cjs flashwright-wait 30
 node benchmarks/web-pilot.cjs puppeteer-core 30
 node benchmarks/cli-pilot.cjs
+node benchmarks/cli-pilot.cjs --builtin
 node benchmarks/web-pilot.cjs ego-lite 30
 node benchmarks/cli-pilot.cjs --ego
 ```

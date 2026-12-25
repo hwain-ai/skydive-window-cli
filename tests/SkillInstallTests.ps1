@@ -8,27 +8,56 @@ try {
     Set-Variable -Name HOME -Value $profileDir -Force
     if ($HOME -ne $profileDir -or $HOME -eq $previousHome) { throw 'Test profile not isolated.' }
     $base=Join-Path $profileDir '.agents\skills'
-    & $install -UpdateSkills -VmOnly | Out-Null
-    if (Test-Path -LiteralPath (Join-Path $base 'skydive')) {throw 'VM-only installed Skydive.'}
-    $entry=Join-Path $base 'skyvm\SKILL.md'
-    [IO.File]::WriteAllText($entry,'old instructions')
-    & $install -UpdateSkills | Out-Null
-    & $install -UpdateSkills | Out-Null
-    if(Test-Path -LiteralPath (Join-Path $profileDir '.local')) { throw 'Unexpected binary installation.' }
-    $backups=@(Get-ChildItem -LiteralPath $base -Filter '*.bak' -Recurse -File)
-    if($backups.Count -ne 1 -or [IO.File]::ReadAllText($backups[0].FullName) -cne 'old instructions') {
-        throw 'Changed skill should be backed up exactly once.'
-    }
-    foreach ($skill in 'skyvm','skydive') {
-        foreach ($name in 'SKILL.md','references\ko.md','references\en.md') {
-            $source=Join-Path $root ".agents\skills\$skill\$name"
-            $copy=Join-Path $base "$skill\$name"
-            if((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $copy).Hash){
-                throw "Skill installation mismatch: $copy"
-            }
+    function Assert-InstalledLanguage([string]$Name,[string]$Language) {
+        $dir=Join-Path $base $Name
+        $src=Join-Path $root ".agents\skills\$Name"
+        $entry=Join-Path $dir 'SKILL.md'
+        $guide="references\$Language.md"
+        if ((Get-FileHash -LiteralPath $entry).Hash -ne (Get-FileHash -LiteralPath (Join-Path $src "SKILL.$Language.md")).Hash -or
+            (Get-FileHash -LiteralPath (Join-Path $dir $guide)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $src $guide)).Hash) {
+            throw "$Name does not use the requested $Language files."
         }
+        $refs=@(Get-ChildItem -LiteralPath (Join-Path $dir 'references') -File -Filter '*.md')
+        if ($refs.Count -ne 1 -or !(Select-String -LiteralPath $entry -SimpleMatch "references/$Language.md" -Quiet)) {
+            throw "$Name must link to one installed guide."
+        }
+        $korean=(Get-Content -LiteralPath $entry -Raw) -match '[가-힣]'
+        if ($korean -ne ($Language -eq 'ko')) {throw "Wrong entry language: $Name"}
     }
-    Write-Output 'PASS: VM-only and bilingual skills, upgrade backup, repeat installation, no binary changes.'
+
+    & $install -UpdateSkills -VmOnly -SkillLanguage en | Out-Null
+    if (Test-Path -LiteralPath (Join-Path $base 'skydive')) {throw 'VM-only installed Skydive.'}
+    Assert-InstalledLanguage skyvm en
+    $entry=Join-Path $base 'skyvm\SKILL.md'
+    # Simulate an earlier bilingual installation with a user edit.
+    [IO.File]::WriteAllText($entry,'old instructions')
+    [IO.File]::WriteAllText((Join-Path $base 'skyvm\references\ko.md'),'old guide')
+    & $install -UpdateSkills -SkillLanguage en | Out-Null
+    foreach ($s in 'skyvm','skydive') { Assert-InstalledLanguage $s en }
+    $backups=@(Get-ChildItem -LiteralPath $base -Filter '*.bak' -Recurse -File)
+    $content=@($backups | ForEach-Object { [IO.File]::ReadAllText($_.FullName) })
+    if ($backups.Count -ne 2 -or 'old instructions' -notin $content -or 'old guide' -notin $content) {
+        throw 'Previous entry and guide were not preserved.'
+    }
+
+    & $install -UpdateSkills -SkillLanguage ko | Out-Null
+    foreach ($s in 'skyvm','skydive') { Assert-InstalledLanguage $s ko }
+    $env:SKYDIVE_LANG='en'
+    & $install -UpdateSkills | Out-Null
+    foreach ($s in 'skyvm','skydive') { Assert-InstalledLanguage $s ko }
+    $count=@(Get-ChildItem -LiteralPath $base -Filter '*.bak' -Recurse -File).Count
+    if ($count -ne 6) {throw 'Reinstallation should not create extra backups.'}
+
+    & $install -UpdateSkills -VmOnly -SkillLanguage en | Out-Null
+    Assert-InstalledLanguage skyvm en
+    Assert-InstalledLanguage skydive ko
+    $rejected=$false
+    try { & $install -UpdateSkills | Out-Null } catch { $rejected=$_.Exception.Message -like '*-SkillLanguage*' }
+    if (!$rejected) {throw 'Conflicting preferences require an explicit selection.'}
+    & $install -UpdateSkills -SkillLanguage en | Out-Null
+    foreach ($s in 'skyvm','skydive') { Assert-InstalledLanguage $s en }
+    if(Test-Path -LiteralPath (Join-Path $profileDir '.local')) { throw 'Unexpected binary installation.' }
+    Write-Output 'PASS: one selected language, VM-only, migration, backups, switches, saved preference, repeat install.'
 } finally {
     Set-Variable -Name HOME -Value $previousHome -Force
     $temp=Get-Item -LiteralPath $profileDir -Force

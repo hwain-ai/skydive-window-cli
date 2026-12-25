@@ -55,15 +55,17 @@ async function exercise(page, base, cases, ego = false) {
 }
 
 async function library(driver, base, cases) {
-  const api = load(driver);
+  const waitForAnimations = driver === 'flashwright-wait';
+  const pkg = waitForAnimations ? 'flashwright' : driver;
+  const api = load(pkg);
   const browser = driver === 'puppeteer-core'
     ? await api.launch({ headless: true, executablePath: chrome, pipe: true })
     : await api.chromium.launch({ headless: true, executablePath: chrome, chromiumSandbox: true });
   try {
-    const page = await browser.newPage();
+    const page = waitForAnimations ? await browser.newPage({ waitForAnimations: true }) : await browser.newPage();
     page.setDefaultTimeout(2500);
     const version = typeof browser.version === 'function' ? await browser.version() : browser.version;
-    console.error(driver, load(driver + '/package.json').version, version);
+    console.error(driver, load(pkg + '/package.json').version, version);
     return await exercise(page, base, cases);
   } finally {
     await browser.close();
@@ -97,8 +99,8 @@ async function egoLite(base, cases) {
 
 async function main() {
   const driver = process.argv[2];
-  if (!['playwright', 'flashwright', 'puppeteer-core', 'ego-lite'].includes(driver))
-    throw Error('Choose playwright, flashwright, puppeteer-core or ego-lite.');
+  if (!['playwright', 'flashwright', 'flashwright-wait', 'puppeteer-core', 'ego-lite'].includes(driver))
+    throw Error('Choose playwright, flashwright, flashwright-wait, puppeteer-core or ego-lite.');
   const rounds = Number(process.argv[3] || 18);
   if (!Number.isSafeInteger(rounds) || rounds < 1 || rounds > 100) throw Error('Expected 1–100 rounds.');
   const cases = [], tasks = new Map();

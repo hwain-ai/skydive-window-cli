@@ -4,7 +4,13 @@ Your agent sends a task from a terminal. The official Skydive app operates the b
 
 ## Check your installation and troubleshoot
 
-To refresh only the Skydive and SkyVM skills, run `.\install.ps1 -UpdateSkills` from the repository root. Each changed file is backed up beside the original with a `.bak` suffix. Add `-VmOnly` for SkyVM alone. Start a new conversation to load the changes. [Windows browser test results and tool selection](../benchmarks/windows-qa.md)
+Choose **English (`en`) or Korean (`ko`)** at first installation. Only the selected instructions and guides are installed for Skydive and SkyVM. Both skill names stay the same. Specify English up front with `.\install.ps1 -SkillLanguage en`.
+
+For an existing installation, run **`.\install.ps1 -UpdateSkills -SkillLanguage en`** from the repository root to select English, or replace `en` with `ko` for Korean. The executable files stay in place. Changed files and retired guides are backed up with a `.bak` suffix. For later updates, `.\install.ps1 -UpdateSkills` keeps the choice. Add `-VmOnly` for SkyVM alone. If the skills have different languages, specify one when updating both.
+
+Start a new conversation to load the selection. Accepting the first-install default or running unattended uses Korean in a Korean setup environment and English elsewhere. The language of CLI messages is a separate setting.
+
+[Windows browser test results and tool selection](../benchmarks/windows-qa.md)
 
 Open a new PowerShell terminal and check that your agent will run the copy you installed.
 
@@ -45,7 +51,7 @@ skydive run --launch --compact "Return only the name of the selected plan in the
 skydive run --launch --compact --format json "Read the column names on the first sheet of the open Excel workbook. Return them in a headers array. Leave the file unchanged."
 ```
 
-Each line submits a real task. Combine the approved steps into a single instruction and ask for only the information you need. This reduces the number of screenshots and long descriptions exchanged between steps. Name the target application and the limits of the task. See the [agent instructions](../.agents/skills/skydive/SKILL.md).
+Each line submits a real task. Combine the approved steps into a single instruction and ask for only the information you need. This reduces the number of screenshots and long descriptions exchanged between steps. Name the target application and the limits of the task. See the [agent instructions](../.agents/skills/skydive/SKILL.en.md).
 
 - **Run a task.** `run --launch` opens the official app if needed, checks the input box, submits once, and waits for a reply. If the app is already open, the CLI uses the running instance.
 - **Read the reply.** On success, `--compact` normally returns the state, task ID, and answer in `text` or `data`. Errors retain recovery details. Omit the flag to include the full response and elapsed time.
