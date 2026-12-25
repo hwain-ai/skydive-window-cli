@@ -2,11 +2,11 @@
 
 [한국어](README.md) · **English**
 
-**Ask the agent that built a feature to try it out.** Try this in Claude Code, Codex, or Antigravity.
+**Ask your coding agent to try a Windows app.** For example, open Notepad and try this request.
 
-> Use the Skydive skill to test the store we just updated. Add a product to the cart and change the quantity to two. Check that the item subtotal on screen is twice the unit price. Stop before placing an order or paying.
+> Use the Skydive skill to open Notepad’s File menu and tell me the shortcut shown next to Open. Leave the files untouched.
 
-Skydive lets ChatGPT see your screen and use your mouse and keyboard to operate apps. With this project, your coding agent can ask Skydive to run the check and get the result in the same conversation. If the subtotal is wrong, you can continue there with a fix and a retest.
+Skydive lets ChatGPT see your desktop and use the mouse and keyboard. This tool returns the result to the same conversation in Claude Code, Codex, or Antigravity.
 
 [Setup and first request](#getting-started) · [Compare the three tools](#three-tools-on-the-same-task) · [Takeaways](#takeaways)
 
@@ -16,8 +16,8 @@ A skill is **a set of instructions your agent reads**. Once you’ve installed t
 
 | What you want | What to ask your agent |
 |---|---|
-| Use the app or browser open on your desktop | “Use the [Skydive skill](.agents/skills/skydive/SKILL.md) to check the search filters in the store I have open.” |
-| Keep working while the agent uses a virtual machine (VM), a separate computer running inside your PC | “Use the [SkyVM skill](.agents/skills/skyvm/SKILL.md) to run the check only inside the VM. I’ll keep using my own desktop.” |
+| Operate a Windows app on your desktop | “Use the [Skydive skill](.agents/skills/skydive/SKILL.en.md) to check the File menu in Notepad.” |
+| Keep working while the agent uses a virtual machine (VM), a separate computer running inside your PC | “Use the [SkyVM skill](.agents/skills/skyvm/SKILL.en.md) to open Notepad only inside the VM. I’ll keep using my own desktop.” |
 
 ## What changes compared with using Skydive directly?
 
@@ -40,17 +40,32 @@ In my earlier workflow, the agent read the state of the screen after each click 
 
 ### 1. Install once
 
-On 64-bit Windows, you need PowerShell 7 to run the installation scripts and .NET Framework 4.8 to run the tools. Download this repository, open PowerShell in its top-level folder, and run these two lines.
+On GitHub, choose **Code → Download ZIP** and extract the archive. Open **PowerShell 7** in the folder containing `build.ps1` and `install.ps1`. You need 64-bit Windows and .NET Framework 4.8.
+
+Run the first line to build and test the tools. Once the tests pass, run the second line to install them.
 
 ```powershell
 .\build.ps1 -Tests
 .\install.ps1
 ```
 
-- **To use Skydive**, finish [Skydive setup in the ChatGPT desktop app](https://learn.chatgpt.com/docs/features/skydive) on the PC where the task will run.
-- **To use SkyVM on its own**, [set up and start a VM with Hyper-V](docs/vm.en.md), the Windows feature for running virtual machines. The ChatGPT app is optional for this mode.
+**Select one language for both skills.** Enter `2` for English or `1` for Korean, then press Enter.
 
-The installer prints both tool versions when it finishes. If your agent can’t find a tool, [check the installation path](docs/reference.en.md).
+```text
+Skydive / SkyVM
+  1  한국어
+  2  English
+1 / 2  (Enter = 2)
+```
+
+The number in parentheses is the default if you just press Enter. It depends on the setup environment. [Change the language later](docs/reference.en.md)
+
+When you see **Installation complete**, prepare just the environment you plan to use.
+
+- **On your own desktop**, finish [Skydive setup in the ChatGPT app](https://learn.chatgpt.com/docs/features/skydive). You don’t need a VM.
+- **To work independently**, [prepare a Hyper-V VM](docs/vm.en.md). Installing SkyVM does not create a VM.
+
+Installation alone sends no tasks and operates no apps.
 
 ### 2. Ask your agent to start
 
@@ -62,13 +77,17 @@ Open a new conversation with an agent that can run terminal commands on this PC.
 | [Codex](https://developers.openai.com/codex/skills/) | Select `$skydive` or `$skyvm` and add your request. |
 | [Antigravity](https://antigravity.google/docs/customization-discovery/?tab=cli) | Open this project and name the skill and task. Use `/skills` to see the available skills. |
 
+**Check readiness without operating your desktop**
+
+> Use the Skydive skill to check readiness only. Do not send a task.
+
 **When you can spare your desktop**
 
-> Use the Skydive skill. Start an approval session if needed. I’ll handle the Windows prompt. In the store I have open, apply a search filter and remove it. Check that the original product list comes back.
+> Use the Skydive skill. Start an approval session if needed. I’ll handle the Windows prompt. In Notepad, open the File menu and read the shortcut for Open. Do not open any files.
 
 **When you want to keep using your desktop** (replace `Skydive-QA` with the name of your VM)
 
-> Use the SkyVM skill to start an approval session for Skydive-QA. Only inside that VM, apply a search filter in the open store and remove it. Check that the original product list comes back. I’ll keep using the host mouse and keyboard.
+> Use the SkyVM skill to start an approval session for Skydive-QA. Open Notepad only inside that VM, type “Test” in a new document and verify it on screen. Do not save. I’ll keep using my desktop.
 
 An approval session lets you reuse a connection for several tasks. Review any Windows prompt yourself. **Keep the terminal that opens after approval (the session window) open until the work is done.**
 

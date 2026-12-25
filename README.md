@@ -2,11 +2,11 @@
 
 **한국어** · [English](README.en.md)
 
-**코딩 에이전트에게 방금 만든 기능을 직접 써 보라고 하세요.** Claude Code, Codex, Antigravity에서 이렇게 요청할 수 있습니다.
+**에이전트에게 내 Windows 앱을 직접 써 보라고 하세요.** 예를 들어 메모장을 열어 두고 이렇게 요청합니다.
 
-> Skydive 스킬로 방금 수정한 쇼핑몰을 테스트해 줘. 상품을 장바구니에 담고 수량을 2개로 바꿔 봐. 화면에 나온 상품 금액이 단가의 두 배인지 알려 줘. 주문이나 결제는 하지 마.
+> Skydive 스킬로 메모장의 파일 메뉴를 열고 ‘열기’ 옆에 표시된 단축키를 알려 줘. 파일은 열지 마.
 
-Skydive는 내 화면을 보면서 마우스와 키보드로 프로그램을 조작하는 ChatGPT 기능입니다. 코딩 에이전트가 Skydive에 검사를 맡기고 같은 대화에서 결과를 받습니다. 금액이 틀렸다면 그 자리에서 코드 수정과 재검사를 이어갈 수 있습니다.
+Skydive는 ChatGPT가 내 화면을 보고 마우스와 키보드로 앱을 조작하는 기능입니다. 이 도구를 설치하면 Claude Code, Codex, Antigravity에서 하던 대화로 결과가 돌아옵니다.
 
 [설치와 첫 요청](#처음부터-끝까지-사용하기) · [세 도구의 실측 결과](#같은-작업을-세-도구에-맡겨-봤습니다) · [총평](#총평)
 
@@ -16,8 +16,8 @@ Skydive는 내 화면을 보면서 마우스와 키보드로 프로그램을 조
 
 | 원하는 일 | 에이전트에게 할 말 |
 |---|---|
-| 지금 열려 있는 앱이나 브라우저 조작 | “[Skydive 스킬](.agents/skills/skydive/SKILL.md)로 지금 열린 쇼핑몰의 검색 필터를 확인해 줘.” |
-| 내가 본체를 쓰는 동안 가상 머신(VM, 내 PC 안에서 따로 실행하는 컴퓨터)만 조작 | “[SkyVM 스킬](.agents/skills/skyvm/SKILL.md)로 가상 PC 안에서만 검사해 줘. 본체는 내가 쓸게.” |
+| 내 PC의 Windows 앱 조작 | “[Skydive 스킬](.agents/skills/skydive/SKILL.ko.md)로 메모장의 파일 메뉴를 확인해 줘.” |
+| 내가 본체를 쓰는 동안 가상 머신(VM, 내 PC 안에서 따로 실행하는 컴퓨터)만 조작 | “[SkyVM 스킬](.agents/skills/skyvm/SKILL.ko.md)로 가상 PC 안에서만 메모장을 열어 줘. 본체는 내가 쓸게.” |
 
 ## Skydive를 직접 쓸 때와 뭐가 다른가요?
 
@@ -40,17 +40,32 @@ CLI는 터미널(명령어를 입력하는 창)에서 프로그램을 실행하�
 
 ### 1. 한 번만 설치하세요
 
-64비트 Windows PC에 PowerShell 7(명령어를 실행하는 프로그램)과 .NET Framework 4.8(실행에 필요한 Windows 구성 요소)이 필요합니다. 이 저장소를 내려받고 최상위 폴더에서 PowerShell을 열어 아래 두 줄을 실행하세요.
+GitHub에서 **Code → Download ZIP**을 선택해 압축을 풉니다. `build.ps1`과 `install.ps1`이 보이는 폴더에서 **PowerShell 7**(명령을 입력하는 창)을 여세요. 64비트 Windows와 .NET Framework 4.8이 필요합니다.
+
+아래 명령을 한 줄씩 실행하세요. 첫 줄이 프로그램을 만들고 검사합니다. 검사가 통과하면 둘째 줄로 설치하세요.
 
 ```powershell
 .\build.ps1 -Tests
 .\install.ps1
 ```
 
-- **Skydive로 조작하려면** 작업할 PC에서 [ChatGPT 앱의 Skydive](https://learn.chatgpt.com/docs/features/skydive)를 열고 초기 설정을 마치세요.
-- **SkyVM으로만 조작하려면** [Hyper-V(Windows의 가상 PC 기능) 설정 안내](docs/vm.ko.md)에 따라 가상 PC를 준비하고 켜세요. 이 경우 ChatGPT 앱 없이도 쓸 수 있습니다.
+**스킬 언어를 한 번만 선택합니다.** 아래에서 `1`을 입력하고 Enter를 누르면 두 스킬 모두 한국어로 설치됩니다. 영어는 `2`입니다.
 
-설치가 끝나면 두 도구의 버전이 표시됩니다. 에이전트가 도구를 찾지 못하면 [설치 경로 확인 방법](docs/reference.ko.md)을 참고하세요.
+```text
+Skydive / SkyVM
+  1  한국어
+  2  English
+1 / 2  (Enter = 1)
+```
+
+괄호의 숫자는 그냥 Enter를 눌렀을 때 적용되는 언어입니다. PC 설정에 따라 다릅니다. [나중에 언어 바꾸기](docs/reference.ko.md)
+
+**설치 완료**가 나오면 쓸 기능만 준비하세요.
+
+- **내 화면에서 작업**하려면 [ChatGPT 앱의 Skydive](https://learn.chatgpt.com/docs/features/skydive)를 열고 처음 나오는 설정을 마치세요. 가상 PC는 필요 없습니다.
+- **본체와 분리**하려면 [Hyper-V 가상 PC 준비](docs/vm.ko.md)를 참고하세요. SkyVM을 설치해도 가상 PC가 자동으로 만들어지지 않습니다.
+
+설치만으로는 화면을 조작하거나 Skydive에 과제를 보내지 않습니다.
 
 ### 2. 에이전트에게 시작을 요청하세요
 
@@ -62,13 +77,17 @@ CLI는 터미널(명령어를 입력하는 창)에서 프로그램을 실행하�
 | [Codex](https://developers.openai.com/codex/skills/) | `$skydive` 또는 `$skyvm`을 선택하고 요청을 적습니다. |
 | [Antigravity](https://antigravity.google/docs/customization-discovery/?tab=cli) | 이 프로젝트를 열고 사용할 스킬 이름과 작업을 말합니다. 목록은 `/skills`에서 확인할 수 있습니다. |
 
+**첫 확인은 화면을 조작하지 않고 할 수 있습니다.**
+
+> Skydive 스킬로 준비 상태만 확인해 줘. 작업은 보내지 마.
+
 **내 화면을 잠시 맡길 때**
 
-> Skydive 스킬을 사용해 줘. 필요하면 승인 세션을 시작해 줘. Windows 승인은 내가 할게. 지금 열린 쇼핑몰에서 검색 필터를 하나 선택하고 해제했을 때 원래 상품 목록이 돌아오는지 확인해 줘.
+> Skydive 스킬을 사용해 줘. 필요하면 승인 세션을 시작해 줘. Windows 승인은 내가 할게. 지금 열린 메모장에서 파일 메뉴를 열어 ‘열기’ 단축키를 확인해 줘. 실제 파일은 열지 마.
 
 **내가 본체를 계속 쓸 때** (`Skydive-QA`는 예시 이름입니다.)
 
-> SkyVM 스킬로 Skydive-QA의 승인 세션을 시작해 줘. 그 안에 열린 쇼핑몰에서만 검색 필터를 켰다 꺼도 상품 목록이 원래대로 돌아오는지 확인해 줘. 본체 마우스와 키보드는 내가 쓸게.
+> SkyVM 스킬로 Skydive-QA의 승인 세션을 시작해 줘. 그 가상 PC 안에서만 메모장을 열고 새 문서에 ‘Test’라고 입력한 뒤 화면을 확인해 줘. 저장하지 마. 본체는 내가 쓸게.
 
 승인 세션은 한 번 허용한 연결을 여러 작업에 이어 쓰는 기능입니다. Windows에서 승인을 요청하면 직접 검토하세요. **승인한 뒤 열리는 터미널(세션 창)은 작업이 끝날 때까지 열어 두세요.**
 
