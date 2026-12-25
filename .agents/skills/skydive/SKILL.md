@@ -1,7 +1,7 @@
 ---
 name: skydive
-description: Select a web QA tool or operate Windows apps with Skydive.
+description: Skydive CLI · Windows desktop apps
 ---
 
-Use the user-selected skill at `~/.agents/skills/skydive/SKILL.md` and resolve its links there.
-If absent or this same file, ask once which guide to use. Read only [한국어](SKILL.ko.md) or [English](SKILL.en.md).
+Follow `~/.agents/skills/skydive/SKILL.md` from the user's installation. Resolve links there.
+If missing, ask for the preferred language. For a manual choice, load just [ko](SKILL.ko.md) or [en](SKILL.en.md).

@@ -1,7 +1,7 @@
 ---
 name: skyvm
-description: Inspect or control an authorized Hyper-V guest with SkyVM.
+description: SkyVM · Hyper-V guest control
 ---
 
-Use the user-selected skill at `~/.agents/skills/skyvm/SKILL.md` and resolve its links there.
-If absent or this same file, ask once which guide to use. Read only [한국어](SKILL.ko.md) or [English](SKILL.en.md).
+Follow `~/.agents/skills/skyvm/SKILL.md` from the user's installation. Resolve links there.
+If missing, ask for the preferred language. For a manual choice, load just [ko](SKILL.ko.md) or [en](SKILL.en.md).

@@ -56,8 +56,14 @@ if (!$SkillLanguage) {
     $interactive=[Environment]::UserInteractive -and ![Console]::IsInputRedirected -and
         !([Environment]::GetCommandLineArgs() -match '^-(NonInteractive|NonI)$') -and !$env:CI
     if (!$interactive) { $SkillLanguage=$default }
+    else {
+        Write-Host 'Skydive / SkyVM'
+        Write-Host '  1  한국어'
+        Write-Host '  2  English'
+        $defaultLabel=if ($default -eq 'ko') {'1'} else {'2'}
+    }
     while (!$SkillLanguage) {
-        $answer=Read-Host "스킬 언어 / Skill language (1 = 한국어, 2 = English) [$default]"
+        $answer=Read-Host "1 / 2  (Enter = $defaultLabel)"
         if ($null -eq $answer) {throw 'Specify -SkillLanguage ko or en.'}
         $choice=$answer.Trim()
         if (!$choice) { $SkillLanguage=$default }
@@ -67,6 +73,8 @@ if (!$SkillLanguage) {
     }
 }
 $SkillLanguage=$SkillLanguage.ToLowerInvariant()
+$uiLanguage=$SkillLanguage
+Write-Output (Get-SetupMessage '선택한 스킬 언어는 한국어입니다.' 'Selected skill language is English.')
 $other=if ($SkillLanguage -eq 'ko') {'en'} else {'ko'}
 $inactive=@()
 foreach ($name in $skills) {
@@ -80,7 +88,6 @@ foreach ($name in $skills) {
         $inactive+=$unused
     }
 }
-Write-Output "Skill language: $SkillLanguage"
 foreach($exe in $files | Where-Object Source -like '*.exe') {
     $command=[IO.Path]::GetFileNameWithoutExtension($exe.Source)
     $old=Get-Command $command -All -ErrorAction SilentlyContinue
@@ -88,6 +95,9 @@ foreach($exe in $files | Where-Object Source -like '*.exe') {
 }
 foreach($item in $files) {
     $item.Source=Join-Path $PSScriptRoot $item.Source
+    if ($item.Source -like '*.exe' -and !(Test-Path -LiteralPath $item.Source -PathType Leaf)) {
+        throw (Get-SetupMessage '먼저 .\build.ps1 -Tests 를 실행한 뒤 설치를 다시 시작하세요.' 'Run .\build.ps1 -Tests first, then run the installer again.')
+    }
     $item.Hash=(Get-FileHash -LiteralPath $item.Source).Hash
     if (Test-Path -LiteralPath $item.Destination) {
         Assert-RegularFile $item.Destination
@@ -115,7 +125,7 @@ foreach ($item in $files) {
         }
     }
     if ((Get-FileHash -LiteralPath $path).Hash -ne $item.Hash) {throw (Get-SetupMessage "복사 확인 실패 $path" "File verification failed for $path")}
-    Write-Output $path
+    Write-Verbose $path
 }
 # Archive only after all replacement files are installed and verified.
 foreach ($path in $inactive) {
@@ -125,6 +135,18 @@ foreach ($path in $inactive) {
     Write-Output (Get-SetupMessage "이전 안내 백업 $backup" "Previous guide saved to $backup")
 }
 foreach($exe in $files | Where-Object Destination -like '*.exe'){
-    & $exe.Destination --version
-    if ($LASTEXITCODE) {throw (Get-SetupMessage '버전 확인 실패' 'Version check failed.')}
+    $version=& $exe.Destination --version | ConvertFrom-Json
+    if ($LASTEXITCODE -or !$version.version) {throw (Get-SetupMessage '버전 확인 실패' 'Version check failed.')}
+    $command=[IO.Path]::GetFileNameWithoutExtension($exe.Destination)
+    Write-Output "$command $($version.version)"
+}
+if($UpdateSkills){
+    Write-Output (Get-SetupMessage '스킬 갱신 완료. 에이전트에서 새 대화를 여세요.' 'Skills updated. Start a new chat with your agent.')
+} else {
+    Write-Output (Get-SetupMessage '설치 완료. 이 폴더에서 에이전트의 새 대화를 여세요.' 'Installation complete. Start a new agent chat in this folder.')
+    if(!$VmOnly) {
+        Write-Output (Get-SetupMessage 'Skydive를 처음 쓸 때는 ChatGPT 앱에서 설정을 마치세요.' 'Before using Skydive, finish setup in the ChatGPT app.')
+        Write-Output (Get-SetupMessage '첫 요청 예시  “Skydive 스킬로 준비 상태만 확인해 줘. 작업은 보내지 마.”' 'Try asking “Use the Skydive skill to check readiness only. Do not send a task.”')
+    }
+    Write-Output (Get-SetupMessage 'SkyVM은 이미 실행 중인 Hyper-V 가상 PC가 있어야 합니다.' 'SkyVM needs an existing, running Hyper-V virtual machine.')
 }

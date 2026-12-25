@@ -1,6 +1,6 @@
 # Guest controls
 
-Use the same trusted `$HOME\.local\bin\skyvm.exe` from a normal host terminal. Substitute the authorized running guest name for `VM`.
+In regular host PowerShell, run `skyvm` as `& "$HOME\.local\bin\skyvm.exe"`. Replace `VM` with the authorized guest name.
 
 1. Check `skyvm VM status`. Only if inactive and explicitly authorized, run `skyvm VM start` once. The user approves. Keep the same `vm_id` and `session`. Stop on user takeover.
 2. For `skyvm VM frame` inspect `path` only on `frame_ready`. Use the image’s top-left origin. For a black frame try one authorized guest mouse move and recheck.

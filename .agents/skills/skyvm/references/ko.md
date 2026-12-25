@@ -1,6 +1,6 @@
 # 가상 PC 조작
 
-본체 일반 터미널에서 신뢰한 `$HOME\.local\bin\skyvm.exe`를 쓴다. `VM`은 허용된 가상 PC 이름으로 바꾼다.
+본체의 일반 PowerShell에서 `skyvm`은 `& "$HOME\.local\bin\skyvm.exe"`로 실행한다. `VM`은 허용된 가상 PC 이름으로 바꾼다.
 
 1. `skyvm VM status` 확인 후, 연결이 없고 시작 허락이 있을 때만 `skyvm VM start`를 한 번 실행한다. 사용자 승인 후 같은 설치본·`vm_id`·`session`을 유지한다. 사용자가 VM을 조작하면 멈춘다.
 2. `skyvm VM frame`이 `frame_ready`면 `path` 이미지의 왼쪽 위 기준으로 조작한다. 검은 화면은 허용된 경우에만 한 번 움직여 재확인한다.

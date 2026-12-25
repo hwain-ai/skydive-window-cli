@@ -1,6 +1,6 @@
 # Skydive 사용법
 
-잠금이 풀린 Windows에서 일반 권한으로 신뢰한 동일 설치본을 사용한다. 기본 위치는 `$HOME\.local\bin\skydive.exe`다. 아래 명령은 이 파일을 기준으로 한다.
+잠금이 풀린 Windows의 일반 PowerShell에서 같은 설치본을 쓴다. 아래 `skydive`는 `& "$HOME\.local\bin\skydive.exe"`로 실행한다.
 
 1. 준비 확인은 `skydive --check --compact`, 승인 연결 확인은 `skydive session status`다. 확인만 할 때 과제나 캡처를 보내지 않는다. 앱이 닫혔으면 허용된 작업에 한해 `open` 또는 `--launch`를 쓴다. 실행 중에는 기다리고 초안은 보존한다.
 2. 사용자가 연결 시작을 허용했고 필요할 때만 `skydive session start`를 한 번 실행한다. Windows 승인은 사용자 몫이다. 같은 로그인·설치본의 연결을 유지하고, 요청이나 합의한 종료 시점에만 `skydive session stop`으로 닫는다. 과제와 음성 듣기는 앱에서 따로 멈춘다.

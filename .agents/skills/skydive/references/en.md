@@ -1,6 +1,6 @@
 # Using Skydive
 
-Use a normal terminal on the unlocked Windows desktop. Keep using the same trusted executable, normally `$HOME\.local\bin\skydive.exe`. The commands below refer to that file.
+Use normal PowerShell on the unlocked desktop. Run `skydive` below as `& "$HOME\.local\bin\skydive.exe"` throughout.
 
 1. Check readiness with `skydive --check --compact` and the connection with `skydive session status`. A readiness check needs no task or capture. For authorized work, use `open` or `--launch` if closed. Wait if busy and preserve drafts.
 2. Only when needed and explicitly authorized, run `skydive session start` once. The user handles Windows approval. Reuse the open session with the same login and executable. Run `skydive session stop` only on request or at the agreed end. Stop tasks and listening separately in the app.
